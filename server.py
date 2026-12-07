@@ -39,26 +39,57 @@ PDF_DIR = os.path.join(BASE_DIR, "PDF_Orcamentos")
 LOGO_FILE = os.path.join(BASE_DIR, "logo.png")
 os.makedirs(PDF_DIR, exist_ok=True)
 
+# --- ESTRUTURA PADRÃO CASO NÃO EXISTA NADA ---
+ESTRUTURA_PADRAO = {
+    "clientes": [], "materiais": [], "orcamentos": [],
+    "formas_pagamento": [], "recebimentos": [], "usuarios": [], "auditoria": []
+}
+
 # --- FUNÇÕES DE LEITURA E ESCRITA ---
-def carregar_dados():
-    print("📂 Carregando dados do arquivo local dados_marmoraria.json...", flush=True)
+def carregar_dados_locais():
+    print("📂 Lendo arquivo local dados_marmoraria.json como base inicial...", flush=True)
     try:
         with open(DATA_FILE, 'r', encoding='utf-8') as arquivo:
             return json.load(arquivo)
     except Exception as e:
         print(f"❌ Erro ao ler arquivo local: {e}", flush=True)
-        return {"clientes": [], "materiais": [], "orcamentos": [], "formas_pagamento": [], "recebimentos": [], "usuarios": [], "auditoria": []}
+        return {k: [] for k in ESTRUTURA_PADRAO}
+
+def carregar_dados():
+    # 1. Tenta puxar primeiro do Firebase
+    if db:
+        try:
+            doc_ref = db.collection('sistema').document('dados_gerais')
+            doc = doc_ref.get()
+            if doc.exists:
+                print("☁️ SUCESSO: Dados carregados diretamente do Firebase!", flush=True)
+                dados_nuvem = doc.to_dict()
+                for chave in ESTRUTURA_PADRAO:
+                    if chave not in dados_nuvem:
+                        dados_nuvem[chave] = []
+                return dados_nuvem
+            else:
+                print("⚠️ Documento não encontrado no Firebase. Subindo dados locais pela primeira vez...", flush=True)
+                dados_iniciais = carregar_dados_locais()
+                doc_ref.set(dados_iniciais)
+                return dados_iniciais
+        except Exception as e:
+            print(f"❌ Erro ao buscar do Firebase: {e}", flush=True)
+            
+    # 2. Só usa o arquivo local se o Firebase falhar totalmente
+    return carregar_dados_locais()
 
 def salvar_dados():
     if not db:
+        print("⚠️ Aviso: Sem conexão com Firebase. Dados não foram salvos na nuvem.", flush=True)
         return
     try:
         db.collection('sistema').document('dados_gerais').set(dados_geral)
-        print("Dados salvos no Firebase com sucesso!", flush=True)
+        print("☁️ Dados salvos no Firebase com sucesso!", flush=True)
     except Exception as e:
-        print(f"Erro ao salvar no Firebase: {e}", flush=True)
+        print(f"❌ Erro ao salvar no Firebase: {e}", flush=True)
 
-# --- CARREGA OS DADOS LOCAIS E ENVIA PARA O FIREBASE ---
+# --- INICIALIZAÇÃO DOS DADOS ---
 dados_geral = carregar_dados()
 banco_clientes = dados_geral["clientes"]
 banco_materiais = dados_geral["materiais"]
@@ -67,14 +98,6 @@ banco_formas_pagamento = dados_geral["formas_pagamento"]
 banco_recebimentos = dados_geral["recebimentos"]
 banco_usuarios = dados_geral["usuarios"]
 banco_auditoria = dados_geral["auditoria"]
-
-if db:
-    try:
-        print("⏳ Enviando dados locais para o Firebase...", flush=True)
-        salvar_dados()
-        print("✅ Dados enviados para o Firebase com sucesso!", flush=True)
-    except Exception as e:
-        print(f"❌ Erro ao enviar para o Firebase: {e}", flush=True)
 
 SESSOES = {}
 NUMEROS_ORCAMENTO_RESERVADOS = set()
