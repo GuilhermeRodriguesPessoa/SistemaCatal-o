@@ -2681,16 +2681,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
 
         self.send_response(404)
         self.end_headers()
-
-# --- SALVA TUDO NO FIREBASE ASSIM QUE INICIAR ---
-if db:
-    try:
-        print("⏳ Enviando dados locais para o Firebase...", flush=True)
-        salvar_dados()
-        print("✅ Dados enviados para o Firebase com sucesso!", flush=True)
-    except Exception as e:
-        print(f"❌ Erro ao enviar para o Firebase: {e}", flush=True)
-
+        
 if __name__ == '__main__':
     # ... resto do código do servidor ...
 
