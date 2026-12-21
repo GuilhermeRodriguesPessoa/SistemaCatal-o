@@ -230,17 +230,25 @@ def moeda(valor):
     return f"R$ {float(valor):,.2f}"
 
 def preco_m2_acabamento(acabamento):
-    if acabamento.get('unidade') == 'm² + linear':
-        base = next((m for m in banco_materiais if m.get('id') == acabamento.get('material_base_id') and m.get('ativo', True)), None)
+    base_id = acabamento.get('material_base_id')
+    if base_id == '__peca__':
+        return 0.0
+    if acabamento.get('unidade') == 'm² + linear' or (acabamento.get('tipo') == 'adicional' and base_id):
+        base = next((m for m in banco_materiais if m.get('id') == base_id and m.get('ativo', True)), None)
         if base:
             return float(base.get('preco_unitario', 0))
     return float(acabamento.get('preco_unitario', 0))
 
 def preco_material_exibicao(material):
     unidade = material.get('unidade', 'm²')
+    base_id = material.get('material_base_id', '')
+    usa_peca = base_id == '__peca__'
     preco = moeda(preco_m2_acabamento(material))
     if unidade == 'm² + linear':
-        return f"{preco}/m² (faixa {float(material.get('largura_m', 0)):.2f} m) + {moeda(material.get('preco_linear', 0))}/m"
+        parte_m2 = "m² da peça" if usa_peca else f"{preco}/m²"
+        return f"{parte_m2} (faixa {float(material.get('largura_m', 0)):.2f} m) + {moeda(material.get('preco_linear', 0))}/m"
+    if unidade == 'm²' and usa_peca:
+        return "m² da peça"
     sufixo = {'m²': '/m²', 'metro linear': '/m', 'unidade': '/un.'}.get(unidade, '')
     return f'{preco}{sufixo}'
 
@@ -444,11 +452,29 @@ def gerar_pdf_orcamento(orcamento):
         largura = float(item.get('largura', 0) or 0)
         area = float(item.get('area_m2', comprimento * largura) or 0)
         quantidade_pecas = int(item.get('quantidade_pecas', 1) or 1)
+        complementos = item.get('complementos') or []
+
         descricao = f"<b>{escape(str(item.get('descricao', 'Item')))}</b>"
         descricao += f"<br/>Quantidade de peças iguais: {quantidade_pecas}"
         descricao += f"<br/>Área: {area:.2f} m² x {quantidade_pecas} = {area * quantidade_pecas:.2f} m²"
         if comprimento and largura:
             descricao += f"<br/>Medidas: {comprimento:.2f} m x {largura:.2f} m"
+        if complementos:
+            descricao += "<br/><b>Adicionais da peça:</b>"
+            for comp in complementos:
+                c_unidade = comp.get('unidade', 'm²')
+                c_nome = str(comp.get('nome', 'Adicional'))
+                c_detalhe = str(comp.get('descricao', '')).strip()
+                c_rotulo = f"{c_nome} ({c_detalhe})" if c_detalhe and c_detalhe.casefold() != c_nome.casefold() else c_nome
+                c_comp = float(comp.get('comprimento', 0) or 0)
+                c_larg = float(comp.get('largura', 0) or 0)
+                c_area = float(comp.get('area_m2', c_comp * c_larg) or 0)
+                if c_unidade == 'unidade':
+                    descricao += f"<br/>• {escape(c_rotulo)}: {c_comp:g} un. x {quantidade_pecas} = {c_comp * quantidade_pecas:g} un."
+                elif c_unidade == 'metro linear':
+                    descricao += f"<br/>• {escape(c_rotulo)}: {c_comp:.2f} m x {quantidade_pecas} = {c_comp * quantidade_pecas:.2f} m"
+                else:
+                    descricao += f"<br/>• {escape(c_rotulo)}: {c_comp:.2f} m x {c_larg:.2f} m ({c_area * quantidade_pecas:.2f} m²)"
         if item.get('observacao_item'):
             descricao += f"<br/>Obs. da peça: {escape(str(item['observacao_item']))}"
 
@@ -464,6 +490,42 @@ def gerar_pdf_orcamento(orcamento):
                 f"Área: {area:.2f} m² por peça x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² x {moeda(item.get('preco_material_m2', 0))}/m² = {moeda(item.get('valor_material', 0))}",
                 f"Linear: {comprimento:.2f} m por peça x {quantidade_pecas} = {comprimento * quantidade_pecas:.2f} m x {moeda(item.get('preco_linear_principal', 0))}/m = {moeda(item.get('valor_linear_principal', 0))}",
             ])
+        elif complementos:
+            componentes.append(
+                f"<b>Peça principal:</b> {area:.2f} m² x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² - {moeda(item.get('valor_material', 0))}"
+            )
+        for comp in complementos:
+            c_unidade = comp.get('unidade', 'm²')
+            c_nome_raw = str(comp.get('nome', 'Adicional'))
+            c_detalhe_raw = str(comp.get('descricao', '')).strip()
+            c_rotulo = f"+ {escape(c_nome_raw)}" + (
+                f" - {escape(c_detalhe_raw)}" if c_detalhe_raw and c_detalhe_raw.casefold() != c_nome_raw.casefold() else ""
+            )
+            c_comp = float(comp.get('comprimento', 0) or 0)
+            c_area = float(comp.get('area_m2', 0) or 0)
+            c_mat = escape(str(comp.get('material_nome', '')))
+            c_preco = float(comp.get('preco_material_m2', 0) or 0)
+            c_preco_lin = float(comp.get('preco_linear', 0) or 0)
+            if c_unidade == 'unidade':
+                componentes.append(
+                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:g} un. ({moeda(c_preco)}/un.) - {moeda(comp.get('valor_total', 0))}"
+                )
+            elif c_unidade == 'metro linear':
+                componentes.append(
+                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:.2f} m ({moeda(c_preco)}/m) - {moeda(comp.get('valor_total', 0))}"
+                )
+            elif c_unidade == 'm² + linear':
+                detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
+                componentes.append(
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({moeda(c_preco)}/m²) + "
+                    f"{c_comp * quantidade_pecas:.2f} m ({moeda(c_preco_lin)}/m) - {moeda(comp.get('valor_total', 0))}"
+                )
+            else:
+                detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
+                componentes.append(
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({moeda(c_preco)}/m²) - {moeda(comp.get('valor_total', 0))}"
+                )
+
         acabamento_principal = ''
         for acabamento in item.get('acabamentos', []):
             unidade = acabamento.get('unidade', 'metro linear')
@@ -894,47 +956,58 @@ def renderizar_clientes(usuario=None, busca=''):
     )
 
 def renderizar_materiais(usuario=None, busca=''):
-    def opcoes_base(selecionado=''):
-        return "<option value=''>Selecione o material...</option>" + ''.join(
+    def opcoes_base(selecionado='', incluir_peca=False):
+        opcoes = []
+        if incluir_peca:
+            opcoes.append(f"<option class='opt-peca' value='__peca__' {'selected' if selecionado == '__peca__' else ''}>Mesmo m² da pedra da peça (automático)</option>")
+            opcoes.append(f"<option value='' {'selected' if selecionado == '' else ''}>Preço próprio fixo abaixo</option>")
+        else:
+            opcoes.append("<option value=''>Selecione o material...</option>")
+        opcoes.extend(
             f"<option value='{escape(m['id'])}' {'selected' if m['id'] == selecionado else ''}>{escape(m['nome'])} - {moeda(m['preco_unitario'])}/m²</option>"
             for m in banco_materiais if m.get('ativo', True) and m.get('tipo', 'material') == 'material'
         )
+        return ''.join(opcoes)
 
     ativos = [
         item for item in banco_materiais
         if item.get('ativo', True) and busca.casefold() in item.get('nome', '').casefold()
     ]
-    linhas = {'material': [], 'acabamento': [], 'servico': []}
+    linhas = {'material': [], 'adicional': [], 'acabamento': [], 'servico': []}
     for material in ativos:
         unidade_atual = material.get('unidade', 'm²')
+        tipo_atual = material.get('tipo', 'material')
         opcoes_unidade = ''.join(
             f"<option value='{unidade}' {'selected' if unidade_atual == unidade else ''}>{rotulo}</option>"
             for unidade, rotulo in [('m²', 'm²'), ('metro linear', 'Metro linear'), ('unidade', 'Unidade'), ('m² + linear', 'm² + metro linear')]
         )
         opcoes_tipo = ''.join(
-            f"<option value='{tipo}' {'selected' if material.get('tipo', 'material') == tipo else ''}>{rotulo}</option>"
-            for tipo, rotulo in [('material', 'Material'), ('acabamento', 'Acabamento'), ('servico', 'Serviço')]
+            f"<option value='{tipo}' {'selected' if tipo_atual == tipo else ''}>{rotulo}</option>"
+            for tipo, rotulo in [('material', 'Material'), ('adicional', 'Adicional da peça'), ('acabamento', 'Acabamento'), ('servico', 'Serviço')]
         )
-        tipo_texto = {'acabamento': 'Acabamento', 'servico': 'Serviço'}.get(material.get('tipo'), 'Material')
-        tipo_key = material.get('tipo', 'material') if material.get('tipo') in linhas else 'material'
+        tipo_texto = {'adicional': 'Adicional', 'acabamento': 'Acabamento', 'servico': 'Serviço'}.get(tipo_atual, 'Material')
+        tipo_key = tipo_atual if tipo_atual in linhas else 'material'
         linhas[tipo_key].append(f"""
             <tr><td>{tipo_texto}</td><td>{escape(material.get('codigo', ''))}</td><td>{escape(material.get('nome', ''))}</td>
             <td>{escape(material.get('categoria', ''))}</td><td>{escape(unidade_atual)}</td><td>{preco_material_exibicao(material)}</td>
             <td><details><summary>Ações</summary><div class='acoes-menu'>
-                <form method='POST' action='/alterar_material'>
+                <form method='POST' action='/alterar_material' class='form-editar-material'>
                     <input type='hidden' name='id' value='{escape(material['id'])}'>
                     <label>Tipo</label><select name='tipo'>{opcoes_tipo}</select>
                     <label>Código</label><input name='codigo' value='{escape(material.get('codigo', ''))}' required>
                     <label>Nome</label><input name='nome' value='{escape(material.get('nome', ''))}' required>
                     <label>Categoria</label><input name='categoria' value='{escape(material.get('categoria', ''))}' required>
-                    <label>Unidade</label><select name='unidade'>{opcoes_unidade}</select>
-                    <div class='so-simples'><label>Preço por m²/unidade principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='{float(material.get('preco_unitario', 0)):.2f}'></div>
+                    <div class='edit-unidade-wrap'><label>Unidade</label><select name='unidade'>{opcoes_unidade}</select></div>
+                    <div class='edit-base-wrap' hidden>
+                        <label>Material base (usa o valor do m² dele)</label>
+                        <select name='material_base_id'>{opcoes_base(material.get('material_base_id', ''), incluir_peca=True)}</select>
+                    </div>
+                    <div class='so-simples'><label class='edit-preco-label'>Preço por m²/unidade principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='{float(material.get('preco_unitario', 0)):.2f}'></div>
                     <div class='so-combinado' hidden>
-                        <label>Material base (usa o valor do m² dele)</label><select name='material_base_id'>{opcoes_base(material.get('material_base_id', ''))}</select>
                         <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='{float(material.get('largura_m', 0)):.2f}'>
                         <label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='{float(material.get('preco_linear', 0)):.2f}'>
                     </div>
-                    <label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto' {'checked' if material.get('permite_auxiliar') else ''}> Permite acabamento auxiliar no orçamento</label>
+                    <div class='edit-aux-wrap'><label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto' {'checked' if material.get('permite_auxiliar') else ''}> Permite acabamento auxiliar no orçamento</label></div>
                     <button type='submit'>Salvar alterações</button>
                 </form>
                 <form method='POST' action='/excluir_material' onsubmit='return confirm(\"Excluir este cadastro?\")'>
@@ -959,60 +1032,178 @@ def renderizar_materiais(usuario=None, busca=''):
     )
     return pagina_base('/materiais', f"""
         <style>
-            .materiais-layout {{ display:grid; grid-template-columns:minmax(300px,.8fr) minmax(500px,1.5fr); gap:18px; align-items:start; }}
+            .materiais-layout {{ display:grid; grid-template-columns:minmax(320px,.85fr) minmax(500px,1.5fr); gap:18px; align-items:start; }}
             .cadastro-form {{ padding:20px; border-top:4px solid var(--green); }}
             .cadastro-form h3 {{ margin:0 0 16px; }}
             .grupo-cadastro {{ margin-bottom:16px; overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#fff; }}
             .grupo-cadastro header {{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; background:#edf3ef; border-bottom:1px solid var(--line); }}
             .grupo-cadastro header span {{ font-weight:700; }} .grupo-cadastro header small {{ color:var(--muted); }}
+            .grupo-adicional header {{ background:#e9f4ee; }}
             .grupo-acabamento header {{ background:#fff3e2; }} .grupo-servico header {{ background:#eaf2f8; }}
             .grupo-cadastro table {{ margin:0; }}
-            .tipo-cadastro {{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 16px; padding:5px; border:1px solid var(--line); border-radius:8px; background:#f3f6f4; }}
-            .tipo-cadastro label {{ margin:0; padding:9px 5px; border-radius:6px; text-align:center; cursor:pointer; font-weight:700; }}
-            .tipo-cadastro input {{ width:auto; margin:0 4px 0 0; }}
-            .campos-tipo {{ padding:14px; margin:12px 0; border-radius:7px; background:#f7f9f8; border-left:4px solid var(--green); }}
-            .campos-tipo[hidden] {{ display:none; }}
+            .tipo-cadastro {{ display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:8px 0 16px; padding:5px; border:1px solid var(--line); border-radius:8px; background:#f3f6f4; }}
+            .tipo-cadastro label {{ display:flex; align-items:center; justify-content:center; gap:5px; margin:0; padding:9px 6px; border-radius:6px; text-align:center; cursor:pointer; font-weight:700; font-size:12.5px; }}
+            .tipo-cadastro input {{ width:auto; margin:0; min-height:auto; }}
+            .campos-tipo {{ padding:14px; margin:12px 0; border-radius:7px; background:#f7f9f8; border-left:4px solid var(--green); display:grid; gap:10px; }}
+            .campos-tipo[hidden], [hidden] {{ display:none !important; }}
+            .campos-adicional {{ border-left-color:#2f8f6b; background:#f1f9f5; }}
             .campos-acabamento {{ border-left-color:var(--amber); background:#fff9ef; }} .campos-servico {{ border-left-color:#3b7ea1; background:#f1f7fb; }}
             .acoes-menu {{ position:absolute; z-index:3; right:0; min-width:280px; max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} .grupo-cadastro .acoes-menu {{ position:fixed; z-index:50; top:12vh; right:20px; width:min(420px, calc(100vw - 32px)); max-height:76vh; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }}
             @media(max-width:1000px) {{ .materiais-layout {{ grid-template-columns:1fr; }} }}
         </style>
         <h2>Cadastro de materiais e acabamentos</h2>
         <div class='busca-cadastro'><input type='search' data-filtro-local='.grupo-cadastro table' value='{escape(busca)}' placeholder='Buscar por código, nome ou categoria'></div>
-        <div class='materiais-layout'><div class='panel cadastro-form'><h3>Novo cadastro</h3><form method='POST' action='/salvar_material'>
-            <label>Tipo de cadastro</label><div class='tipo-cadastro'><label><input type='radio' name='tipo' value='material' checked>Material</label><label><input type='radio' name='tipo' value='acabamento'>Acabamento</label><label><input type='radio' name='tipo' value='servico'>Serviço</label></div>
+        <div class='materiais-layout'><div class='panel cadastro-form'><h3>Novo cadastro</h3><form method='POST' action='/salvar_material' id='form-novo-material'>
+            <label>Tipo de cadastro</label>
+            <div class='tipo-cadastro'>
+                <label><input type='radio' name='tipo' value='material' checked>Material</label>
+                <label><input type='radio' name='tipo' value='adicional'>Adicional da peça</label>
+                <label><input type='radio' name='tipo' value='acabamento'>Acabamento</label>
+                <label><input type='radio' name='tipo' value='servico'>Serviço</label>
+            </div>
             <div class='linha'><div><label>Código</label><input name='codigo' required></div><div><label>Nome</label><input name='nome' required></div></div>
             <div><label>Categoria</label><input name='categoria' required></div>
-            <div class='campos-tipo campos-material'><h4>Material</h4><label>Unidade de cobrança</label><input value='Metro quadrado (m²)' readonly><input type='hidden' name='unidade_material' value='m²'><label>Preço por m²</label><input type='number' min='0' step='0.01' name='preco_material' value='0'></div>
-            <div class='campos-tipo campos-acabamento' hidden><h4>Acabamento</h4><label>Unidade de cobrança</label><select name='unidade_acabamento'>{opcoes_unidade_novo}</select><div class='so-simples'><label>Preço principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='0'></div><div class='so-combinado' hidden>
-                <label>Material base (usa o valor do m² dele)</label><select name='material_base_id'>{opcoes_base()}</select>
-                <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='0'>
-                <div><label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='0'></div>
-            </div></div>
-            <div class='campos-tipo campos-servico' hidden><h4>Serviço</h4><label>Unidade de cobrança</label><select name='unidade_servico'>{opcoes_unidade_novo}</select><label>Preço do serviço</label><input type='number' min='0' step='0.01' name='preco_servico' value='0'></div>
-            <label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto'> Permite acabamento auxiliar no orçamento (botão "+ Outro acabamento")</label>
+            <div class='campos-tipo campos-material'>
+                <h4>Material (Pedra / Chapa)</h4>
+                <label>Unidade de cobrança</label><input value='Metro quadrado (m²)' readonly><input type='hidden' name='unidade_material' value='m²'>
+                <label>Preço por m²</label><input type='number' min='0' step='0.01' name='preco_material' value='0'>
+            </div>
+            <div class='campos-tipo campos-adicional' hidden>
+                <h4>Adicional da peça (Saia, Frontão, Cuba, Rodopia)</h4>
+                <label>Unidade de cobrança</label><select name='unidade_adicional'>{opcoes_unidade_novo}</select>
+                <div class='adicional-base-wrap'>
+                    <label>Cobrança do m²</label>
+                    <select name='material_base_adicional'>{opcoes_base('__peca__', incluir_peca=True)}</select>
+                </div>
+                <div class='adicional-preco-wrap' hidden>
+                    <label class='adicional-preco-label'>Preço</label>
+                    <input type='number' min='0' step='0.01' name='preco_adicional' value='0'>
+                </div>
+                <div class='adicional-combinado-wrap' hidden>
+                    <label>Largura da faixa (m) - ex.: 0,05 ou 0,10</label><input type='number' min='0' step='0.01' name='largura_adicional' value='0.10'>
+                    <label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear_adicional' value='0'>
+                </div>
+            </div>
+            <div class='campos-tipo campos-acabamento' hidden>
+                <h4>Acabamento</h4>
+                <label>Unidade de cobrança</label><select name='unidade_acabamento'>{opcoes_unidade_novo}</select>
+                <div class='so-simples'><label>Preço principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='0'></div>
+                <div class='so-combinado' hidden>
+                    <label>Material base (usa o valor do m² dele)</label><select name='material_base_id'>{opcoes_base()}</select>
+                    <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='0'>
+                    <div><label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='0'></div>
+                </div>
+                <label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto;min-height:auto'> Permite acabamento auxiliar no orçamento (botão "+ Outro acabamento")</label>
+            </div>
+            <div class='campos-tipo campos-servico' hidden>
+                <h4>Serviço</h4>
+                <label>Unidade de cobrança</label><select name='unidade_servico'>{opcoes_unidade_novo}</select>
+                <label>Preço do serviço</label><input type='number' min='0' step='0.01' name='preco_servico' value='0'>
+            </div>
             <button type='submit'>Salvar cadastro</button>
-        </form></div><div><h3>Cadastros existentes</h3>{tabela_tipo('material', 'Materiais', 'Pedras e chapas')}{tabela_tipo('acabamento', 'Acabamentos', 'Rodopias, saias e perfis')}{tabela_tipo('servico', 'Serviços', 'Serviços adicionais')}</div></div>
+        </form></div><div><h3>Cadastros existentes</h3>{tabela_tipo('material', 'Materiais', 'Pedras e chapas')}{tabela_tipo('adicional', 'Adicionais da peça', 'Saias, frontões, rodopias, cubas e itens extras')}{tabela_tipo('acabamento', 'Acabamentos', 'Perfis, 45° e polimentos')}{tabela_tipo('servico', 'Serviços', 'Serviços adicionais')}</div></div>
         <script>
             (() => {{
-                const alternar = form => {{
-                    const tipo = form.querySelector('[name="tipo"]:checked')?.value || form.querySelector('[name="tipo"]')?.value || 'material';
+                const alternarNovo = form => {{
+                    const tipo = form.querySelector('[name="tipo"]:checked')?.value || 'material';
                     form.querySelectorAll('.campos-tipo').forEach(e => e.hidden = !e.classList.contains(`campos-${{tipo}}`));
-                    const unidade = form.querySelector('[name="unidade_acabamento"], [name="unidade"]');
-                    const combinado = tipo === 'acabamento' && unidade?.value === 'm² + linear';
-                    form.querySelectorAll('.so-combinado').forEach(e => e.hidden = !combinado);
-                    form.querySelectorAll('.so-simples').forEach(e => e.hidden = combinado);
-                    form.querySelectorAll('[name="unidade"], [name="unidade_material"], [name="unidade_acabamento"], [name="unidade_servico"]').forEach(e => e.disabled = e.closest('.campos-tipo')?.hidden || false);
-                    form.querySelectorAll('[name="preco_unitario"], [name="preco_material"], [name="preco_servico"], [name="material_base_id"], [name="largura_m"], [name="preco_linear"]').forEach(e => e.disabled = e.closest('[hidden]') !== null);
+
+                    const unidadeAdic = form.querySelector('[name="unidade_adicional"]')?.value || 'm²';
+                    const baseAdic = form.querySelector('[name="material_base_adicional"]')?.value || '';
+                    const usaAreaAdic = unidadeAdic === 'm²' || unidadeAdic === 'm² + linear';
+                    const combAdic = unidadeAdic === 'm² + linear';
+                    const baseWrapAdic = form.querySelector('.adicional-base-wrap');
+                    const precoWrapAdic = form.querySelector('.adicional-preco-wrap');
+                    const combWrapAdic = form.querySelector('.adicional-combinado-wrap');
+                    if (baseWrapAdic) baseWrapAdic.hidden = !usaAreaAdic;
+                    if (combWrapAdic) combWrapAdic.hidden = !combAdic;
+                    if (precoWrapAdic) {{
+                        precoWrapAdic.hidden = usaAreaAdic && baseAdic !== '';
+                        precoWrapAdic.querySelector('.adicional-preco-label').textContent =
+                            unidadeAdic === 'unidade' ? 'Preço por unidade (R$)' :
+                            unidadeAdic === 'metro linear' ? 'Preço por metro linear (R$)' : 'Preço fixo por m² (R$)';
+                    }}
+
+                    const unidadeAcab = form.querySelector('[name="unidade_acabamento"]')?.value || 'm²';
+                    const combAcab = tipo === 'acabamento' && unidadeAcab === 'm² + linear';
+                    form.querySelectorAll('.campos-acabamento .so-combinado').forEach(e => e.hidden = !combAcab);
+                    form.querySelectorAll('.campos-acabamento .so-simples').forEach(e => e.hidden = combAcab);
+
+                    form.querySelectorAll('input, select').forEach(el => {{
+                        if (el.name === 'tipo' || el.name === 'codigo' || el.name === 'nome' || el.name === 'categoria') return;
+                        el.disabled = el.closest('[hidden]') !== null;
+                    }});
                 }};
-                document.querySelectorAll('form').forEach(form => {{
-                    if (!form.querySelector('[name="tipo"]')) return;
-                    form.addEventListener('change', () => alternar(form));
-                    alternar(form);
+
+                const alternarEdicao = form => {{
+                    const tipo = form.querySelector('[name="tipo"]')?.value || 'material';
+                    const unidadeWrap = form.querySelector('.edit-unidade-wrap');
+                    const unidadeSel = form.querySelector('[name="unidade"]');
+                    if (tipo === 'material' && unidadeSel) unidadeSel.value = 'm²';
+                    if (unidadeWrap) unidadeWrap.hidden = tipo === 'material';
+                    const unidade = unidadeSel?.value || 'm²';
+
+                    const baseWrap = form.querySelector('.edit-base-wrap');
+                    const baseSel = form.querySelector('[name="material_base_id"]');
+                    if (baseSel) {{
+                        const optPeca = baseSel.querySelector('.opt-peca');
+                        if (optPeca) optPeca.hidden = tipo !== 'adicional';
+                        if (tipo !== 'adicional' && baseSel.value === '__peca__') baseSel.value = '';
+                    }}
+                    const baseVal = baseSel?.value || '';
+                    const simplesWrap = form.querySelector('.so-simples');
+                    const combWrap = form.querySelector('.so-combinado');
+                    const auxWrap = form.querySelector('.edit-aux-wrap');
+
+                    if (tipo === 'adicional') {{
+                        const usaArea = unidade === 'm²' || unidade === 'm² + linear';
+                        const comb = unidade === 'm² + linear';
+                        if (baseWrap) baseWrap.hidden = !usaArea;
+                        if (combWrap) combWrap.hidden = !comb;
+                        if (simplesWrap) {{
+                            simplesWrap.hidden = usaArea && baseVal !== '';
+                            simplesWrap.querySelector('.edit-preco-label').textContent =
+                                unidade === 'unidade' ? 'Preço por unidade (R$)' :
+                                unidade === 'metro linear' ? 'Preço por metro linear (R$)' : 'Preço fixo por m² (R$)';
+                        }}
+                        if (auxWrap) auxWrap.hidden = true;
+                    }} else if (tipo === 'acabamento') {{
+                        const comb = unidade === 'm² + linear';
+                        if (baseWrap) baseWrap.hidden = !comb;
+                        if (combWrap) combWrap.hidden = !comb;
+                        if (simplesWrap) {{
+                            simplesWrap.hidden = comb;
+                            simplesWrap.querySelector('.edit-preco-label').textContent = 'Preço por m²/unidade principal';
+                        }}
+                        if (auxWrap) auxWrap.hidden = false;
+                    }} else {{
+                        if (baseWrap) baseWrap.hidden = true;
+                        if (combWrap) combWrap.hidden = true;
+                        if (simplesWrap) {{
+                            simplesWrap.hidden = false;
+                            simplesWrap.querySelector('.edit-preco-label').textContent = 'Preço por m²/unidade principal';
+                        }}
+                        if (auxWrap) auxWrap.hidden = tipo !== 'servico' && tipo !== 'acabamento';
+                    }}
+
+                    form.querySelectorAll('input, select').forEach(el => {{
+                        if (el.type === 'hidden' || el.name === 'tipo' || el.name === 'codigo' || el.name === 'nome' || el.name === 'categoria') return;
+                        el.disabled = el.closest('[hidden]') !== null;
+                    }});
+                }};
+
+                const formNovo = document.getElementById('form-novo-material');
+                if (formNovo) {{
+                    formNovo.addEventListener('change', () => alternarNovo(formNovo));
+                    alternarNovo(formNovo);
+                }}
+                document.querySelectorAll('.form-editar-material').forEach(form => {{
+                    form.addEventListener('change', () => alternarEdicao(form));
+                    alternarEdicao(form);
                 }});
             }})();
         </script>
     """, usuario)
-
 def renderizar_historico(usuario=None, ordem='recentes'):
     linhas = []
     ordem = 'antigos' if ordem == 'antigos' else 'recentes'
@@ -1135,6 +1326,11 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
         for material in banco_materiais if material.get('ativo', True) and (material.get('tipo', 'material') == 'material' or (material.get('tipo') == 'acabamento' and material.get('unidade') == 'm² + linear'))
     ) or '<option value="">Cadastre um material ou acabamento primeiro</option>'
 
+    adicionais_opcoes = "".join(
+        f"<option value='{escape(adicional['id'])}' data-unidade='{escape(adicional.get('unidade', 'm²'))}' data-base='{escape(adicional.get('material_base_id', ''))}' data-largura='{float(adicional.get('largura_m', 0) or 0):.4f}' data-preco='{preco_m2_acabamento(adicional):.2f}' data-preco-linear='{float(adicional.get('preco_linear', 0) or 0):.2f}'>{escape(adicional['nome'])} - {preco_material_exibicao(adicional)}</option>"
+        for adicional in banco_materiais if adicional.get('ativo', True) and adicional.get('tipo') == 'adicional'
+    ) + "<option value='' data-unidade='m²' data-base='__peca__' data-largura='0' data-preco='0' data-preco-linear='0'>Personalizado (m² da pedra da peça)</option>"
+
     acabamentos_opcoes = "".join(
         f"<option value='{escape(acabamento['id'])}' data-largura='{float(acabamento.get('largura_m', 0)):.4f}' data-auxiliar='{1 if acabamento.get('permite_auxiliar') else 0}' data-preco='{preco_m2_acabamento(acabamento):.2f}' data-preco-linear='{float(acabamento.get('preco_linear', 0)):.2f}' data-unidade='{escape(acabamento.get('unidade', 'metro linear'))}'>{escape(acabamento['nome'])} - {preco_material_exibicao(acabamento)}</option>"
         for acabamento in banco_materiais if acabamento.get('ativo', True) and acabamento.get('tipo') in ('acabamento', 'servico')
@@ -1152,35 +1348,65 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
         "/orcamentos",
         f"""
         <style>
-            .form-orcamento {{ display: grid; gap: 20px; }}
+            .form-orcamento {{ display: grid; gap: 18px; }}
             .campo-medida {{ min-width: 0; }}
             .medida-ajuda {{ display: block; margin-top: 6px; padding: 7px 10px; border: 1px solid #cfe2d7; border-radius: 6px; background: #edf6f0; color: #285d46; font-size: 12px; line-height: 1.4; }}
             .medida-ajuda[hidden] {{ display: none; }}
-            #itens-orcamento {{ display: grid; gap: 16px; }}
-            .item-orcamento {{ min-width: 0; margin: 0; padding: 18px; border: 1px solid #dbe4df; border-left: 4px solid #276b58; border-radius: 8px; background: #fff; box-shadow: 0 3px 12px #1d342808; }}
-            .item-cabecalho {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #e7ece9; }}
-            .item-cabecalho h3 {{ min-width: 0; margin: 0; color: var(--green-dark); overflow-wrap: anywhere; }}
-            .item-cabecalho-acoes {{ display: flex; align-items: center; gap: 12px; }}
-            .controle-quantidade {{ display: inline-flex; align-items: center; background: #f4f6f5; border: 1px solid #dbe4df; border-radius: 6px; overflow: hidden; height: 32px; }}
-            .controle-quantidade button {{ width: 32px; height: 100%; min-height: unset; padding: 0; background: transparent; color: var(--green); border: none; border-radius: 0; font-size: 18px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }}
-            .controle-quantidade button:hover {{ background: #e8f2ed; }}
-            .controle-quantidade span {{ width: 32px; text-align: center; font-weight: 700; font-size: 14px; color: var(--ink); border-left: 1px solid #dbe4df; border-right: 1px solid #dbe4df; line-height: 30px; }}
-            .item-cabecalho button.warning, .acabamento-cabecalho button.warning {{ width: auto; padding: 7px 10px; height: 32px; display: flex; align-items: center; }}
-            .acabamentos {{ margin-top: 16px; padding-top: 14px; border-top: 1px solid #e7ece9; }}
+            .campo-select-busca {{ display: grid; grid-template-columns: minmax(120px, .75fr) minmax(180px, 1.25fr); gap: 8px; }}
+            .itens-topo {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid #e7ece9; }}
+            .itens-topo h3 {{ margin: 0; }}
+            .itens-topo-acoes {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+            .itens-topo-acoes button {{ width: auto; min-height: 36px; padding: 7px 14px; font-size: 13px; }}
+            .btn-discreto {{ background: #eef3f0 !important; color: #364b42 !important; border: 1px solid #d5e0da !important; }}
+            .btn-discreto:hover {{ background: #e1ebe6 !important; box-shadow: none !important; }}
+            #itens-orcamento {{ display: grid; gap: 10px; }}
+            .item-orcamento {{ min-width: 0; margin: 0; border: 1px solid #dbe4df; border-left: 4px solid #276b58; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px #1d342808; overflow: hidden; transition: border-color .15s ease; }}
+            .item-orcamento.recolhido {{ border-left-color: #7ea696; background: #fafcfb; }}
+            .item-cabecalho {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; cursor: pointer; background: #f8fbf9; border-bottom: 1px solid #e7ece9; }}
+            .item-orcamento.recolhido .item-cabecalho {{ border-bottom: 0; background: #f3f7f4; }}
+            .item-orcamento.recolhido .item-cabecalho:hover {{ background: #ebf2ee; }}
+            .item-titulo-wrap {{ min-width: 0; display: grid; gap: 3px; }}
+            .item-titulo-wrap h3 {{ min-width: 0; margin: 0; color: var(--green-dark); font-size: 15px; overflow-wrap: anywhere; }}
+            .item-resumo-barra {{ color: #5b6d65; font-size: 12.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }}
+            .item-resumo-barra strong {{ color: var(--green-dark); }}
+            .item-cabecalho-acoes {{ display: flex; align-items: center; gap: 8px; flex: none; }}
+            .controle-quantidade {{ display: inline-flex; align-items: center; background: #fff; border: 1px solid #d5e0da; border-radius: 6px; overflow: hidden; height: 32px; }}
+            .controle-quantidade button {{ width: 30px; height: 100%; min-height: unset; padding: 0; background: transparent; color: var(--green); border: none; border-radius: 0; font-size: 17px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }}
+            .controle-quantidade button:hover {{ background: #e8f2ed; box-shadow: none; }}
+            .controle-quantidade span {{ width: 30px; text-align: center; font-weight: 700; font-size: 13.5px; color: var(--ink); border-left: 1px solid #d5e0da; border-right: 1px solid #d5e0da; line-height: 30px; }}
+            .item-cabecalho button.alternar-item, .item-cabecalho button.remover-item {{ width: auto; min-height: 32px; height: 32px; padding: 0 11px; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; }}
+            .item-corpo {{ padding: 16px; display: grid; gap: 14px; }}
+            .item-orcamento.recolhido .item-corpo {{ display: none; }}
+            .grid-peca-principal {{ display: grid; grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.4fr); gap: 12px; align-items: end; }}
+            .grid-peca-medidas {{ display: grid; grid-template-columns: minmax(140px, .8fr) minmax(140px, .8fr) minmax(200px, 1.4fr); gap: 12px; align-items: start; }}
+            .acabamentos, .complementos {{ margin-top: 2px; padding-top: 12px; border-top: 1px dashed #dde5e0; }}
+            .acabamento-cabecalho {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }}
+            .acabamento-cabecalho h4 {{ margin: 0; font-size: 13.5px; color: #364941; }}
+            .acabamento-cabecalho button {{ width: auto; min-height: 34px; padding: 6px 14px; font-size: 12.5px; }}
+            .lista-complementos, .lista-acabamentos {{ display: grid; gap: 8px; }}
+            .complemento-linha, .acabamento-linha {{ display: grid; grid-template-columns: minmax(180px, 1.35fr) minmax(200px, 1.35fr) minmax(110px, .75fr) minmax(105px, .75fr) auto; align-items: start; gap: 8px; padding: 10px 12px; border: 1px solid #e3ebe6; border-radius: 8px; background: #f8fbf9; }}
+            .acabamento-linha {{ border-color: #e6eae7; background: #fbfcfb; }}
+            .complemento-linha.com-largura, .acabamento-linha.com-largura {{ grid-template-columns: minmax(170px, 1.25fr) minmax(185px, 1.25fr) minmax(95px, .7fr) minmax(95px, .7fr) minmax(100px, .7fr) auto; }}
+            .complemento-linha .remover-complemento, .acabamento-linha .remover-acabamento {{ align-self: end; }}
+            .lado-wrap {{ display: grid; gap: 6px; }}
+            .medida-auto {{ background: #f1f6f3 !important; color: #1f543f; font-weight: 650; }}
+            .formula-lado {{ display: block; margin-top: 4px; color: #47735d; font-size: 11px; font-weight: 600; }}
+            .formula-lado:empty {{ display: none; }}
+            .acabamento-linha {{ display: grid; grid-template-columns: minmax(170px, 1.35fr) minmax(130px, 1fr) minmax(95px, .7fr) minmax(95px, .7fr) minmax(105px, .7fr) auto; align-items: end; gap: 8px; padding: 10px 12px; border: 1px solid #e6eae7; border-radius: 8px; background: #fbfcfb; }}
+            .complemento-linha button, .acabamento-linha button {{ width: auto; min-width: 38px; min-height: 40px; padding: 8px 10px; }}
             .acabamento-extra {{ grid-column: 1 / -1; }}
-            .acabamento-linha.acabamento-aux {{ margin-left: 28px; padding: 10px; background: #fff6e6; border: 1px solid #e8c98f; border-left: 5px solid #b77936; border-radius: 6px; }}
+            .acabamento-extra button {{ min-height: 32px; font-size: 12px; }}
+            .acabamento-linha.acabamento-aux {{ margin-left: 24px; background: #fff8eb; border: 1px solid #e8c98f; border-left: 4px solid #b77936; }}
             .aux-titulo {{ grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: #8a5a1f; }}
-            .acabamento-linha {{ display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(120px, 1fr) minmax(90px, .7fr) minmax(90px, .7fr) minmax(85px, .65fr) auto; align-items: end; gap: 8px; margin: 10px 0; }}
-            .acabamento-linha button {{ width: auto; min-width: 40px; padding: 9px; }}
-            .item-calculo {{ display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e7ece9; color: #53645c; font-size: 13px; }}
-            .total-orcamento {{ padding: 16px 18px; border: 1px solid #cbded3; border-radius: 6px; background: #edf4ef; text-align: right; font-size: 19px; font-weight: 700; }}
+            .item-calculo {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid #e7ece9; color: #53645c; font-size: 12.5px; }}
+            .total-orcamento {{ padding: 14px 18px; border: 1px solid #cbded3; border-radius: 8px; background: #edf4ef; text-align: right; font-size: 18px; font-weight: 700; }}
             .total-orcamento strong {{ color: var(--green); }}
-            .secao-orcamento {{ padding: 18px; border: 1px solid #e1e8e4; border-radius: 6px; background: #fff; }}
+            .secao-orcamento {{ padding: 18px; border: 1px solid #e1e8e4; border-radius: 8px; background: #fff; }}
             .pagamento-grid {{ display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(180px, .8fr) minmax(180px, .8fr); gap: 14px; align-items: end; }}
             .resumo-pagamento {{ display: flex; justify-content: flex-end; gap: 32px; padding-top: 14px; color: #53645c; }}
             .resumo-pagamento strong {{ color: var(--green); }}
-            .desconto-gordura {{ display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr); gap: 14px; align-items: end; margin-top: 14px; }}
-            .gordura-interna {{ margin-top: 12px; }}
+            .desconto-gordura {{ display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr); gap: 14px; align-items: end; margin: 14px 0; }}
+            .gordura-interna {{ margin: 10px 0 14px; }}
             .gordura-interna summary {{ color: #66756f; cursor: pointer; font-size: 12px; font-weight: 600; }}
             .desconto-resumo {{ margin-top: 10px; text-align: right; color: #53645c; font-size: 13px; }}
             .acoes-orcamento {{ display: flex; justify-content: flex-end; align-items: center; gap: 16px; }}
@@ -1199,14 +1425,33 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .modal-sucesso-acoes {{ display: flex; justify-content: center; gap: 10px; margin-top: 24px; }}
             .modal-sucesso-acoes button, .modal-sucesso-acoes a {{ width: auto; min-width: 130px; }}
             @keyframes aparecer {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
-            @media (max-width: 700px) {{ .acabamento-linha, .pagamento-grid {{ grid-template-columns: 1fr 1fr; }} .acabamento-linha button {{ width: 100%; }} .resumo-pagamento {{ justify-content: space-between; gap: 12px; }} .acoes-orcamento button {{ width: 100%; }} }}
+            @media (max-width: 900px) {{
+                .grid-peca-principal, .grid-peca-medidas {{ grid-template-columns: 1fr; }}
+                .campo-select-busca {{ grid-template-columns: 1fr; }}
+                .complemento-linha, .acabamento-linha {{ grid-template-columns: 1fr 1fr; }}
+            }}
+            @media (max-width: 700px) {{
+                .acabamento-linha, .complemento-linha, .pagamento-grid {{ grid-template-columns: 1fr 1fr; }}
+                .acabamento-linha button, .complemento-linha button {{ width: 100%; }}
+                .item-cabecalho {{ flex-direction: column; align-items: stretch; }}
+                .item-cabecalho-acoes {{ justify-content: flex-end; }}
+                .resumo-pagamento {{ justify-content: space-between; gap: 12px; }}
+                .acoes-orcamento button {{ width: 100%; }}
+            }}
         </style>
         <div class="orcamento-topo"><h2>{'Revisão de orçamento ' + escape(editar) if orcamento_edicao else 'Criação de orçamento'}</h2>{'' if orcamento_edicao else '<a class="button secondary" href="/orcamentos?novo=1">+ Novo orçamento</a>'}</div>
         <div class="panel">
             <form method="POST" action="/salvar_orcamento" id="form-orcamento" class="form-orcamento">
                 <input type="hidden" name="orcamento_numero" value="{escape(editar) if orcamento_edicao else ''}">
-                    <div><label>1. Cliente</label><input type="search" class="busca-select" id="busca-cliente" placeholder="Pesquisar cliente..."><select name="cliente_id" required>{clientes_opcoes}</select></div>
-                    <div class="item-cabecalho"><h3>2. Peças e serviços</h3><button type="button" class="secondary" id="adicionar-item">+ Adicionar peça</button></div>
+                    <div><label>1. Cliente</label><div class="campo-select-busca"><input type="search" class="busca-select" id="busca-cliente" placeholder="Pesquisar cliente..."><select name="cliente_id" required>{clientes_opcoes}</select></div></div>
+                    <div class="itens-topo">
+                        <h3>2. Peças e serviços</h3>
+                        <div class="itens-topo-acoes">
+                            <button type="button" class="btn-discreto" id="recolher-todos">Recolher todas</button>
+                            <button type="button" class="btn-discreto" id="expandir-todos">Expandir todas</button>
+                            <button type="button" class="secondary" id="adicionar-item">+ Adicionar peça</button>
+                        </div>
+                    </div>
                     <div id="itens-orcamento"></div>
                     <div class="total-orcamento">Subtotal dos itens: <strong id="subtotal-orcamento">R$ 0,00</strong></div>
                     <section class="secao-orcamento">
@@ -1234,7 +1479,10 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
         <template id="item-template">
             <div class="item-orcamento">
                 <div class="item-cabecalho">
-                    <h3>Item</h3>
+                    <div class="item-titulo-wrap">
+                        <h3>Item</h3>
+                        <span class="item-resumo-barra"></span>
+                    </div>
                     <div class="item-cabecalho-acoes">
                         <div class="controle-quantidade" title="Quantidade de peças idênticas">
                             <button type="button" class="qtd-menos">−</button>
@@ -1242,33 +1490,62 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             <button type="button" class="qtd-mais">+</button>
                         </div>
                         <input type="hidden" name="item_quantidade_pecas" class="item-quantidade-pecas" value="1">
+                        <button type="button" class="btn-discreto alternar-item">Recolher</button>
                         <button type="button" class="warning remover-item" title="Remover item">Remover</button>
                     </div>
                 </div>
-                <div class="linha">
-                    <div><label>Nome da peça</label><input type="text" name="item_descricao" placeholder="Ex.: Bancada da cozinha ou rodapé" required></div>
-                    <div><label>Pedra ou rodapé</label><input type="search" class="busca-select busca-material" placeholder="Pesquisar pedra ou rodapé..."><select name="item_material_id" required>{materiais_opcoes}</select></div>
+                <div class="item-corpo">
+                    <div class="grid-peca-principal">
+                        <div><label>Nome da peça</label><input type="text" name="item_descricao" placeholder="Ex.: Bancada da cozinha ou rodapé" required></div>
+                        <div><label>Pedra ou rodapé</label><div class="campo-select-busca"><input type="search" class="busca-select busca-material" placeholder="Pesquisar..."><select name="item_material_id" required>{materiais_opcoes}</select></div></div>
+                    </div>
+                    <div class="grid-peca-medidas">
+                        <div class="campo-medida"><label>Comprimento total (m)</label><input type="number" name="item_comprimento" min="0.0001" step="0.0001" placeholder="Ex.: 2,40" value="1.00" required><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                        <div class="campo-medida"><label class="item-largura-label">Largura (m)</label><input type="number" name="item_largura" min="0.0001" step="0.0001" placeholder="Ex.: 0,60" value="1.00" required><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                        <div><label>Detalhes da peça (opcional)</label><input type="text" name="item_observacao" placeholder="Ex.: Recorte para cuba"></div>
+                    </div>
+                    <div class="complementos">
+                        <div class="acabamento-cabecalho">
+                            <h4 class="titulo-complementos">Adicionais da peça (Saia, Frontão, Cuba, etc.)</h4>
+                            <button type="button" class="secondary adicionar-complemento">+ Adicionar adicional</button>
+                        </div>
+                        <div class="lista-complementos"></div>
+                    </div>
+                    <div class="acabamentos">
+                        <div class="acabamento-cabecalho">
+                            <h4 class="titulo-acabamentos">Acabamentos e serviços adicionais</h4>
+                            <button type="button" class="secondary adicionar-acabamento">+ Adicionar acabamento</button>
+                        </div>
+                        <div class="lista-acabamentos"></div>
+                    </div>
+                    <div class="item-calculo"><span class="area-item">Área: 1,00 m²</span><strong class="total-item">Total do item: R$ 0,00</strong></div>
                 </div>
-                <div class="linha">
-                    <div class="campo-medida"><label>Comprimento total (m)</label><input type="number" name="item_comprimento" min="0.0001" step="0.0001" placeholder="Ex.: 2,40" value="1.00" required><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                    <div class="campo-medida"><label class="item-largura-label">Largura (m)</label><input type="number" name="item_largura" min="0.0001" step="0.0001" placeholder="Ex.: 0,60" value="1.00" required><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+            </div>
+        </template>
+        <template id="complemento-template">
+            <div class="complemento-linha">
+                <div><label>Adicional cadastrado</label><div class="campo-select-busca"><input type="search" class="busca-select busca-adicional" placeholder="Pesquisar..."><select class="complemento-select">{adicionais_opcoes}</select></div></div>
+                <div class="lado-wrap">
+                    <label class="complemento-desc-label">Lados / onde aplicar</label>
+                    <select class="complemento-lado"></select>
+                    <input type="text" class="complemento-descricao" placeholder="Ex.: pia, lateral...">
                 </div>
-                <div class="linha">
-                    <div style="flex: 1;"><label>Detalhes da peça (opcional)</label><input type="text" name="item_observacao" placeholder="Ex.: Recorte para cuba"></div>
-                </div>
-                <div class="acabamentos">
-                    <div class="acabamento-cabecalho"><h4>Acabamentos adicionais (opcional)</h4><button type="button" class="secondary adicionar-acabamento">+ Adicionar acabamento</button></div>
-                    <div class="lista-acabamentos"></div>
-                </div>
-                <div class="item-calculo"><span class="area-item">Área: 1,00 m²</span><strong class="total-item">Total do item: R$ 0,00</strong></div>
+                <div class="campo-medida"><label class="complemento-medida-label">Comprimento (m)</label><input type="number" class="complemento-comprimento" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                <div class="complemento-largura-wrap campo-medida"><label class="complemento-largura-label">Largura (m)</label><input type="number" class="complemento-largura" min="0.0001" step="0.0001" value="0.10"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                <div><label>Subtotal por peça</label><input type="text" class="complemento-subtotal" value="R$ 0,00" readonly></div>
+                <button type="button" class="warning remover-complemento" title="Remover adicional">X</button>
             </div>
         </template>
         <template id="acabamento-template">
             <div class="acabamento-linha">
-                <div><label>Acabamento/serviço</label><input type="search" class="busca-select busca-acabamento" placeholder="Pesquisar..."><select class="acabamento-select" required>{acabamentos_opcoes}</select></div>
-                <div><label>Descrição / local</label><input type="text" class="acabamento-descricao" placeholder="Ex.: lateral esquerda" required></div>
-                    <div class="campo-medida"><label class="acabamento-medida-label">Medida (m)</label><input type="number" class="acabamento-quantidade" min="0.0001" step="0.0001" value="1.00" required><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                    <div class="acabamento-largura-wrap campo-medida" hidden><label class="acabamento-largura-label">Largura (m)</label><input type="number" class="acabamento-largura" min="0.0001" step="0.0001" value="1.00"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                <div><label>Acabamento/serviço</label><div class="campo-select-busca"><input type="search" class="busca-select busca-acabamento" placeholder="Pesquisar..."><select class="acabamento-select" required>{acabamentos_opcoes}</select></div></div>
+                <div class="lado-wrap">
+                    <label class="acabamento-desc-label">Lados / onde aplicar</label>
+                    <select class="acabamento-lado"></select>
+                    <input type="text" class="acabamento-descricao" placeholder="Ex.: central, recorte..." required>
+                </div>
+                <div class="campo-medida"><label class="acabamento-medida-label">Medida (m)</label><input type="number" class="acabamento-quantidade" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                <div class="acabamento-largura-wrap campo-medida" hidden><label class="acabamento-largura-label">Largura (m)</label><input type="number" class="acabamento-largura" min="0.0001" step="0.0001" value="1.00"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
                 <div><label>Subtotal por peça</label><input type="text" class="acabamento-subtotal" value="R$ 0,00" readonly></div>
                 <input type="hidden" class="acabamento-aux-flag" value="0">
                 <button type="button" class="warning remover-acabamento" title="Remover acabamento">X</button>
@@ -1279,16 +1556,51 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             (() => {{
                 const itens = document.getElementById('itens-orcamento');
                 const modeloItem = document.getElementById('item-template');
+                const modeloComplemento = document.getElementById('complemento-template');
                 const modeloAcabamento = document.getElementById('acabamento-template');
                 const chaveRascunho = 'orcamento-rascunho-v1';
                 const formulario = document.getElementById('form-orcamento');
                 let restaurandoRascunho = false;
+
+                const MODOS_LADO = [
+                    {{ id: 'frente', label: 'Somente frente (1 comp.)', texto: 'Somente frente', c: 1, l: 0 }},
+                    {{ id: 'frente_fundo', label: 'Frente e fundo (2 comp.)', texto: 'Frente e fundo', c: 2, l: 0 }},
+                    {{ id: '1_lateral', label: '1 lateral (1 larg.)', texto: '1 lateral', c: 0, l: 1 }},
+                    {{ id: '2_laterais', label: '2 laterais (2 larg.)', texto: '2 laterais', c: 0, l: 2 }},
+                    {{ id: 'frente_1_lat', label: 'Frente e 1 lateral (comp. + larg.)', texto: 'Frente e 1 lateral', c: 1, l: 1 }},
+                    {{ id: 'frente_2_lat', label: 'Frente e 2 laterais (comp. + 2 larg.)', texto: 'Frente e 2 laterais', c: 1, l: 2 }},
+                    {{ id: '2_comp_1_larg', label: 'Frente, fundo e 1 lateral (2 comp. + larg.)', texto: 'Frente, fundo e 1 lateral', c: 2, l: 1 }},
+                    {{ id: '4_lados', label: 'Todos os 4 lados (2 comp. + 2 larg.)', texto: 'Todos os 4 lados', c: 2, l: 2 }},
+                    {{ id: 'manual', label: 'Medida manual (digitar)', texto: '', c: 0, l: 0 }},
+                ];
+                const preencherSelectLados = select => {{
+                    select.innerHTML = MODOS_LADO.map(m => `<option value="${{m.id}}">${{m.label}}</option>`).join('');
+                }};
                 const formatarMoeda = valor => new Intl.NumberFormat('pt-BR', {{ style: 'currency', currency: 'BRL' }}).format(valor || 0);
                 const formatarMedida = valor => Number(valor).toFixed(2).replace('.', ',');
                 const formatarMedidaPrecisa = valor => new Intl.NumberFormat('pt-BR', {{ maximumFractionDigits: 4 }}).format(valor);
+                const calcularLado = (ladoId, comp, larg) => {{
+                    const modo = MODOS_LADO.find(m => m.id === ladoId);
+                    if (!modo || modo.id === 'manual') return null;
+                    const valor = Math.round((modo.c * comp + modo.l * larg) * 10000) / 10000;
+                    const partes = [];
+                    if (modo.c === 1) partes.push(formatarMedida(comp));
+                    else if (modo.c > 1) partes.push(`${{formatarMedida(comp)}}×${{modo.c}}`);
+                    if (modo.l === 1) partes.push(formatarMedida(larg));
+                    else if (modo.l > 1) partes.push(`${{formatarMedida(larg)}}×${{modo.l}}`);
+                    return {{ valor, texto: modo.texto, formula: partes.join(' + ') }};
+                }};
+
+                const alternarRecolhido = (item, recolher) => {{
+                    const deveRecolher = recolher === undefined ? !item.classList.contains('recolhido') : recolher;
+                    item.classList.toggle('recolhido', deveRecolher);
+                    item.querySelector('.alternar-item').textContent = deveRecolher ? 'Editar' : 'Recolher';
+                }};
+
                 const atualizarAjudaMedida = (campo, mostrar = false, usarMetro = true) => {{
                     const ajuda = campo.parentElement.querySelector('.medida-ajuda');
-                    if (!usarMetro || (!mostrar && document.activeElement !== campo)) {{ ajuda.hidden = true; return; }}
+                    if (!ajuda) return;
+                    if (campo.readOnly || !usarMetro || (!mostrar && document.activeElement !== campo)) {{ ajuda.hidden = true; return; }}
                     const metros = Number(campo.value);
                     ajuda.hidden = false;
                     if (!campo.value || !Number.isFinite(metros) || metros <= 0) {{ ajuda.textContent = 'Digite a medida em metros (m).'; return; }}
@@ -1296,11 +1608,13 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     if (metros < 0.01) equivalencia += ` (${{formatarMedidaPrecisa(metros * 1000)}} mm)`;
                     ajuda.textContent = `${{formatarMedidaPrecisa(metros)}} m = ${{equivalencia}}. Você está preenchendo em metros.`;
                 }};
+
                 const conectarAjudaMedida = (campo, usarMetro = () => true) => {{
                     campo.addEventListener('focus', () => atualizarAjudaMedida(campo, true, usarMetro()));
                     campo.addEventListener('input', () => atualizarAjudaMedida(campo, true, usarMetro()));
                     campo.addEventListener('blur', () => atualizarAjudaMedida(campo, false, usarMetro()));
                 }};
+
                 const salvarRascunho = () => {{
                     if (dadosEdicao || restaurandoRascunho) return;
                     const campo = nome => formulario.querySelector(`[name="${{nome}}"]`);
@@ -1320,8 +1634,16 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             largura: item.querySelector('[name="item_largura"]').value,
                             observacao_item: item.querySelector('[name="item_observacao"]').value,
                             quantidade_pecas: item.querySelector('.qtd-valor').textContent,
+                            complementos: [...item.querySelectorAll('.complemento-linha')].map(linha => ({{
+                                adicional_id: linha.querySelector('.complemento-select').value,
+                                lado: linha.querySelector('.complemento-lado').value,
+                                descricao: linha.querySelector('.complemento-descricao').value,
+                                medida: linha.querySelector('.complemento-comprimento').value,
+                                largura: linha.querySelector('.complemento-largura').value
+                            }})),
                             acabamentos: [...item.querySelectorAll('.acabamento-linha')].map(linha => ({{
                                 acabamento_id: linha.querySelector('.acabamento-select').value,
+                                lado: linha.querySelector('.acabamento-lado').value,
                                 descricao: linha.querySelector('.acabamento-descricao').value,
                                 medida: linha.querySelector('.acabamento-quantidade').value,
                                 largura_m: linha.querySelector('.acabamento-largura').value,
@@ -1331,6 +1653,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     }};
                     try {{ sessionStorage.setItem(chaveRascunho, JSON.stringify(rascunho)); }} catch {{}}
                 }};
+
                 const ligarBusca = (campo, select) => {{
                     campo.addEventListener('input', () => {{
                         const termo = campo.value.trim().toLowerCase();
@@ -1340,74 +1663,17 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         select.dispatchEvent(new Event('change', {{ bubbles: true }}));
                     }});
                 }};
+
                 const atualizar = () => {{
                     let totalGeral = 0;
                     [...itens.querySelectorAll('.item-orcamento')].forEach((item, indice) => {{
                         const nomeItem = item.querySelector('[name="item_descricao"]').value.trim();
-                        item.querySelector('h3').textContent = nomeItem ? `Item ${{indice + 1}} - ${{nomeItem}}` : `Item ${{indice + 1}}`;
-                        
-                        // Lógica do Stepper (Quantidade)
-                        const btnMais = item.querySelector('.qtd-mais');
-                        const btnMenos = item.querySelector('.qtd-menos');
+                        item.querySelector('.item-titulo-wrap h3').textContent = nomeItem ? `Item ${{indice + 1}} · ${{nomeItem}}` : `Item ${{indice + 1}}`;
+
                         const spanQtd = item.querySelector('.qtd-valor');
-                        
-                        btnMais.replaceWith(btnMais.cloneNode(true));
-                        btnMenos.replaceWith(btnMenos.cloneNode(true));
-                        
-                        item.querySelector('.qtd-mais').addEventListener('click', () => {{
-                            let qtd = parseInt(spanQtd.textContent) || 1;
-                            spanQtd.textContent = qtd + 1;
-                            atualizar();
-                        }});
-                        
-                        item.querySelector('.qtd-menos').addEventListener('click', () => {{
-                            let qtd = parseInt(spanQtd.textContent) || 1;
-                            if (qtd > 1) {{
-                                spanQtd.textContent = qtd - 1;
-                                atualizar();
-                            }}
-                        }});
-                        
                         const quantidadePecas = parseInt(spanQtd.textContent) || 1;
                         item.querySelector('.item-quantidade-pecas').value = quantidadePecas;
 
-                        item.querySelectorAll('.acabamento-linha').forEach(linha => {{
-                            linha.querySelector('.acabamento-select').name = `acabamento_id_${{indice}}`;
-                            linha.querySelector('.acabamento-descricao').name = `acabamento_descricao_${{indice}}`;
-                            linha.querySelector('.acabamento-quantidade').name = `acabamento_quantidade_${{indice}}`;
-                            linha.querySelector('.acabamento-largura').name = `acabamento_largura_${{indice}}`;
-                            linha.querySelector('.acabamento-aux-flag').name = `acabamento_aux_${{indice}}`;
-                            const opcao = linha.querySelector('.acabamento-select').selectedOptions[0];
-                            const medida = Number(linha.querySelector('.acabamento-quantidade').value) || 0;
-                            const preco = Number(opcao?.dataset.preco) || 0;
-                            const precoLinear = Number(opcao?.dataset.precoLinear) || 0;
-                            const unidade = opcao?.dataset.unidade || 'metro linear';
-                            const combinado = unidade === 'm² + linear';
-                            const acabamentoPorArea = unidade === 'm²';
-                            const campoLargura = linha.querySelector('.acabamento-largura');
-                            const larguraAcabamento = combinado ? (Number(opcao?.dataset.largura) || 0) : (Number(campoLargura.value) || 0);
-                            atualizarAjudaMedida(linha.querySelector('.acabamento-quantidade'), false, unidade !== 'unidade');
-                            atualizarAjudaMedida(campoLargura, false, acabamentoPorArea);
-                            linha.querySelector('.acabamento-medida-label').textContent = unidade === 'unidade' ? 'Quantidade (un.)' : 'Comprimento (m)';
-                            linha.querySelector('.acabamento-largura-label').textContent = 'Largura (m)';
-                            linha.querySelector('.acabamento-largura-wrap').hidden = !acabamentoPorArea;
-                            linha.querySelector('.acabamento-largura').required = acabamentoPorArea;
-                            const areaAcabamento = medida * larguraAcabamento;
-                            const subtotal = combinado ? areaAcabamento * preco + medida * precoLinear : acabamentoPorArea ? areaAcabamento * preco : medida * preco;
-                            linha.querySelector('.acabamento-subtotal').title = combinado ? `${{medida.toFixed(2)}} m x ${{larguraAcabamento.toFixed(2)}} m = ${{areaAcabamento.toFixed(2)}} m²` : '';
-                            linha.querySelector('.acabamento-subtotal').value = formatarMoeda(subtotal);
-                            linha.dataset.quantidadeResumo = combinado
-                                ? `${{formatarMedida(areaAcabamento)}} m² x ${{quantidadePecas}} = ${{formatarMedida(areaAcabamento * quantidadePecas)}} m²; ${{formatarMedida(medida)}} m x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} m`
-                                : unidade === 'm²'
-                                    ? `${{formatarMedida(areaAcabamento)}} m² x ${{quantidadePecas}} = ${{formatarMedida(areaAcabamento * quantidadePecas)}} m²`
-                                    : unidade === 'unidade'
-                                        ? `${{formatarMedida(medida)}} un. x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} un.`
-                                        : `${{formatarMedida(medida)}} m x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} m`;
-                            linha.dataset.subtotal = subtotal;
-                            const rotuloResumo = linha.querySelector('.acabamento-descricao').value.trim() || (opcao?.textContent || 'Acabamento').split(' - ')[0];
-                            linha.dataset.quantidadeResumo = `${{rotuloResumo}}: ${{linha.dataset.quantidadeResumo}}`;
-                            linha.querySelector('.acabamento-extra').hidden = opcao?.dataset.auxiliar !== '1';
-                        }});
                         const comprimento = Number(item.querySelector('[name="item_comprimento"]').value) || 0;
                         const opcaoPrincipal = item.querySelector('[name="item_material_id"]').selectedOptions[0];
                         const principalCombinado = opcaoPrincipal?.dataset.unidade === 'm² + linear';
@@ -1425,13 +1691,194 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         const area = comprimento * largura;
                         const precoMaterial = Number(opcaoPrincipal?.dataset.preco) || 0;
                         const precoLinearPrincipal = principalCombinado ? Number(opcaoPrincipal.dataset.precoLinear) || 0 : 0;
-                        const totalItem = (area * precoMaterial + comprimento * precoLinearPrincipal + [...item.querySelectorAll('.acabamento-linha')].reduce((soma, linha) => soma + Number(linha.dataset.subtotal || 0), 0)) * quantidadePecas;
+
+                        item.querySelectorAll('.acabamento-linha').forEach(linha => {{
+                            linha.querySelector('.acabamento-select').name = `acabamento_id_${{indice}}`;
+                            linha.querySelector('.acabamento-lado').name = `acabamento_lado_${{indice}}`;
+                            linha.querySelector('.acabamento-descricao').name = `acabamento_descricao_${{indice}}`;
+                            linha.querySelector('.acabamento-quantidade').name = `acabamento_quantidade_${{indice}}`;
+                            linha.querySelector('.acabamento-largura').name = `acabamento_largura_${{indice}}`;
+                            linha.querySelector('.acabamento-aux-flag').name = `acabamento_aux_${{indice}}`;
+
+                            const opcao = linha.querySelector('.acabamento-select').selectedOptions[0];
+                            const preco = Number(opcao?.dataset.preco) || 0;
+                            const precoLinear = Number(opcao?.dataset.precoLinear) || 0;
+                            const unidade = opcao?.dataset.unidade || 'metro linear';
+                            const combinado = unidade === 'm² + linear';
+                            const acabamentoPorArea = unidade === 'm²';
+                            const porUnidade = unidade === 'unidade';
+
+                            const selLado = linha.querySelector('.acabamento-lado');
+                            const campoDesc = linha.querySelector('.acabamento-descricao');
+                            const campoMedida = linha.querySelector('.acabamento-quantidade');
+                            const formulaEl = linha.querySelector('.formula-lado');
+
+                            selLado.hidden = porUnidade;
+                            if (porUnidade) {{
+                                selLado.value = 'manual';
+                            }}
+                            const calc = porUnidade ? null : calcularLado(selLado.value, comprimento, largura);
+                            if (calc) {{
+                                campoDesc.hidden = true;
+                                campoDesc.value = calc.texto;
+                                campoMedida.value = calc.valor.toFixed(2);
+                                campoMedida.readOnly = true;
+                                campoMedida.classList.add('medida-auto');
+                                formulaEl.textContent = calc.formula;
+                                linha.querySelector('.acabamento-desc-label').textContent = 'Lados aplicados';
+                            }} else {{
+                                campoDesc.hidden = false;
+                                if (MODOS_LADO.some(m => m.id !== 'manual' && m.texto === campoDesc.value)) campoDesc.value = '';
+                                campoMedida.readOnly = false;
+                                campoMedida.classList.remove('medida-auto');
+                                formulaEl.textContent = '';
+                                linha.querySelector('.acabamento-desc-label').textContent = porUnidade ? 'Descrição / local' : 'Lados / descrição manual';
+                            }}
+
+                            const medida = Number(campoMedida.value) || 0;
+                            const campoLargura = linha.querySelector('.acabamento-largura');
+                            const larguraAcabamento = combinado ? (Number(opcao?.dataset.largura) || 0) : (Number(campoLargura.value) || 0);
+                            atualizarAjudaMedida(campoMedida, false, !porUnidade);
+                            atualizarAjudaMedida(campoLargura, false, acabamentoPorArea);
+                            linha.querySelector('.acabamento-medida-label').textContent = porUnidade ? 'Quantidade (un.)' : 'Comprimento (m)';
+                            linha.querySelector('.acabamento-largura-label').textContent = 'Largura (m)';
+                            linha.querySelector('.acabamento-largura-wrap').hidden = !acabamentoPorArea;
+                            linha.classList.toggle('com-largura', acabamentoPorArea);
+                            linha.querySelector('.acabamento-largura').required = acabamentoPorArea;
+
+                            const areaAcabamento = medida * larguraAcabamento;
+                            const subtotal = combinado ? areaAcabamento * preco + medida * precoLinear : acabamentoPorArea ? areaAcabamento * preco : medida * preco;
+                            linha.querySelector('.acabamento-subtotal').title = combinado ? `${{medida.toFixed(2)}} m x ${{larguraAcabamento.toFixed(2)}} m = ${{areaAcabamento.toFixed(2)}} m²` : '';
+                            linha.querySelector('.acabamento-subtotal').value = formatarMoeda(subtotal);
+                            linha.dataset.quantidadeResumo = combinado
+                                ? `${{formatarMedida(areaAcabamento)}} m² x ${{quantidadePecas}} = ${{formatarMedida(areaAcabamento * quantidadePecas)}} m²; ${{formatarMedida(medida)}} m x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} m`
+                                : acabamentoPorArea
+                                    ? `${{formatarMedida(areaAcabamento)}} m² x ${{quantidadePecas}} = ${{formatarMedida(areaAcabamento * quantidadePecas)}} m²`
+                                    : porUnidade
+                                        ? `${{formatarMedida(medida)}} un. x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} un.`
+                                        : `${{formatarMedida(medida)}} m x ${{quantidadePecas}} = ${{formatarMedida(medida * quantidadePecas)}} m`;
+                            linha.dataset.subtotal = subtotal;
+                            const rotuloResumo = campoDesc.value.trim() || (opcao?.textContent || 'Acabamento').split(' - ')[0];
+                            linha.dataset.quantidadeResumo = `${{rotuloResumo}}: ${{linha.dataset.quantidadeResumo}}`;
+                            linha.querySelector('.acabamento-extra').hidden = opcao?.dataset.auxiliar !== '1';
+                        }});
+
+                        let somaComplementos = 0;
+                        const resumoComplementos = [];
+                        item.querySelectorAll('.complemento-linha').forEach(linha => {{
+                            linha.querySelector('.complemento-select').name = `complemento_id_${{indice}}`;
+                            linha.querySelector('.complemento-lado').name = `complemento_lado_${{indice}}`;
+                            linha.querySelector('.complemento-descricao').name = `complemento_descricao_${{indice}}`;
+                            linha.querySelector('.complemento-comprimento').name = `complemento_comprimento_${{indice}}`;
+                            linha.querySelector('.complemento-largura').name = `complemento_largura_${{indice}}`;
+
+                            const opcao = linha.querySelector('.complemento-select').selectedOptions[0];
+                            const unidade = opcao?.dataset.unidade || 'm²';
+                            const base = opcao?.dataset.base || '';
+                            const precoCadastrado = Number(opcao?.dataset.preco) || 0;
+                            const precoLinear = Number(opcao?.dataset.precoLinear) || 0;
+                            const combinado = unidade === 'm² + linear';
+                            const porArea = unidade === 'm²' || combinado;
+                            const porUnidade = unidade === 'unidade';
+
+                            const selLado = linha.querySelector('.complemento-lado');
+                            const campoDesc = linha.querySelector('.complemento-descricao');
+                            const campoMedida = linha.querySelector('.complemento-comprimento');
+                            const formulaEl = linha.querySelector('.formula-lado');
+                            const isPersonalizado = !linha.querySelector('.complemento-select').value;
+
+                            selLado.hidden = porUnidade;
+                            if (porUnidade) {{
+                                selLado.value = 'manual';
+                            }}
+                            const calc = porUnidade ? null : calcularLado(selLado.value, comprimento, largura);
+                            if (calc) {{
+                                campoDesc.hidden = isPersonalizado ? false : true;
+                                if (!isPersonalizado) campoDesc.value = calc.texto;
+                                campoMedida.value = calc.valor.toFixed(2);
+                                campoMedida.readOnly = true;
+                                campoMedida.classList.add('medida-auto');
+                                formulaEl.textContent = calc.formula;
+                                linha.querySelector('.complemento-desc-label').textContent = isPersonalizado ? 'Nome do adicional' : 'Lados aplicados';
+                            }} else {{
+                                campoDesc.hidden = false;
+                                if (!isPersonalizado && MODOS_LADO.some(m => m.id !== 'manual' && m.texto === campoDesc.value)) campoDesc.value = '';
+                                campoMedida.readOnly = false;
+                                campoMedida.classList.remove('medida-auto');
+                                formulaEl.textContent = '';
+                                linha.querySelector('.complemento-desc-label').textContent = isPersonalizado ? 'Nome do adicional' : (porUnidade ? 'Local / detalhe (opcional)' : 'Lados / detalhe manual');
+                            }}
+
+                            campoDesc.required = isPersonalizado;
+                            campoDesc.placeholder = isPersonalizado ? 'Ex.: Saia ou Frontão' : 'Ex.: pia, lateral...';
+
+                            const medida = Number(campoMedida.value) || 0;
+                            const wrapLargura = linha.querySelector('.complemento-largura-wrap');
+                            const campoLargura = linha.querySelector('.complemento-largura');
+                            if (combinado) {{
+                                if (!campoLargura.readOnly) campoLargura.dataset.larguraAnterior = campoLargura.value;
+                                campoLargura.value = opcao?.dataset.largura || '';
+                            }} else if (campoLargura.readOnly) {{
+                                campoLargura.value = campoLargura.dataset.larguraAnterior || '0.10';
+                            }}
+                            campoLargura.readOnly = combinado;
+                            wrapLargura.hidden = !porArea;
+                            linha.classList.toggle('com-largura', porArea);
+                            campoLargura.required = porArea;
+
+                            linha.querySelector('.complemento-medida-label').textContent = porUnidade ? 'Quantidade (un.)' : 'Comprimento (m)';
+                            linha.querySelector('.complemento-largura-label').textContent = combinado ? 'Largura cadastrada (m)' : 'Largura (m)';
+                            atualizarAjudaMedida(campoMedida, false, !porUnidade);
+                            atualizarAjudaMedida(campoLargura, false, porArea);
+
+                            const largC = Number(campoLargura.value) || 0;
+                            const areaC = porArea ? medida * largC : 0;
+                            const precoM2 = base === '__peca__' ? precoMaterial : precoCadastrado;
+
+                            let subC = 0;
+                            if (porUnidade || unidade === 'metro linear') {{
+                                subC = medida * precoCadastrado;
+                            }} else if (combinado) {{
+                                subC = areaC * precoM2 + medida * precoLinear;
+                            }} else {{
+                                subC = areaC * precoM2;
+                            }}
+
+                            linha.querySelector('.complemento-subtotal').value = formatarMoeda(subC);
+                            somaComplementos += subC;
+
+                            const nomeBase = isPersonalizado ? '' : (opcao?.textContent || '').split(' - ')[0];
+                            const descTexto = campoDesc.value.trim();
+                            const nomeC = descTexto || nomeBase || 'Adicional';
+                            if (porUnidade) {{
+                                resumoComplementos.push(`${{nomeC}}: ${{formatarMedidaPrecisa(medida * quantidadePecas)}} un.`);
+                            }} else if (unidade === 'metro linear') {{
+                                resumoComplementos.push(`${{nomeC}}: ${{formatarMedida(medida * quantidadePecas)}} m`);
+                            }} else {{
+                                resumoComplementos.push(`${{nomeC}}: ${{formatarMedida(areaC * quantidadePecas)}} m²`);
+                            }}
+                        }});
+
+                        const qtdComp = item.querySelectorAll('.complemento-linha').length;
+                        const qtdAcab = item.querySelectorAll('.acabamento-linha').length;
+                        item.querySelector('.titulo-complementos').textContent = qtdComp ? `Adicionais da peça (${{qtdComp}})` : 'Adicionais da peça (Saia, Frontão, Cuba, etc.)';
+                        item.querySelector('.titulo-acabamentos').textContent = qtdAcab ? `Acabamentos e serviços adicionais (${{qtdAcab}})` : 'Acabamentos e serviços adicionais';
+
+                        const totalAcabamentos = [...item.querySelectorAll('.acabamento-linha')].reduce((soma, linha) => soma + Number(linha.dataset.subtotal || 0), 0);
+                        const totalItem = (area * precoMaterial + comprimento * precoLinearPrincipal + somaComplementos + totalAcabamentos) * quantidadePecas;
                         const quantidadesAcabamento = [...item.querySelectorAll('.acabamento-linha')].map(linha => linha.dataset.quantidadeResumo).filter(Boolean);
                         const nomeResumo = nomeItem || `Item ${{indice + 1}}`;
                         const resumoPrincipal = [`${{nomeResumo}}: ${{formatarMedida(area)}} m² x ${{quantidadePecas}} = ${{formatarMedida(area * quantidadePecas)}} m²`];
                         if (principalCombinado) resumoPrincipal.push(`Linear: ${{formatarMedida(comprimento)}} m x ${{quantidadePecas}} = ${{formatarMedida(comprimento * quantidadePecas)}} m`);
-                        item.querySelector('.area-item').textContent = [...resumoPrincipal, ...quantidadesAcabamento].join(' | ');
+                        item.querySelector('.area-item').textContent = [...resumoPrincipal, ...resumoComplementos, ...quantidadesAcabamento].join(' | ');
                         item.querySelector('.total-item').textContent = `Total do item: ${{formatarMoeda(totalItem)}}`;
+
+                        const nomeMaterialCurto = (opcaoPrincipal?.textContent || '').split(' - ')[0] || 'Sem material';
+                        const partesBarra = [`${{quantidadePecas}}x`, nomeMaterialCurto, `${{formatarMedida(comprimento)}}×${{formatarMedida(largura)}} m`];
+                        if (qtdComp) partesBarra.push(`${{qtdComp}} adic.`);
+                        if (qtdAcab) partesBarra.push(`${{qtdAcab}} acab.`);
+                        item.querySelector('.item-resumo-barra').innerHTML = `${{partesBarra.join(' · ')}} · <strong>${{formatarMoeda(totalItem)}}</strong>`;
+
                         totalGeral += totalItem;
                     }});
                     const gorduraPercentual = Math.max(0, Math.min(100, Number(document.querySelector('[name="gordura_percentual"]').value) || 0));
@@ -1447,13 +1894,82 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     document.getElementById('saldo-entrega').textContent = formatarMoeda(totalFinal - entrada);
                     salvarRascunho();
                 }};
-                const adicionarItem = (dadosItem = null) => {{
+
+                const adicionarItem = (dadosItem = null, recolherAnteriores = true) => {{
+                    if (recolherAnteriores) {{
+                        itens.querySelectorAll('.item-orcamento').forEach(outro => alternarRecolhido(outro, true));
+                    }}
                     const fragmento = modeloItem.content.cloneNode(true);
                     const item = fragmento.querySelector('.item-orcamento');
-                    item.querySelector('.remover-item').addEventListener('click', () => {{ item.remove(); atualizar(); }});
+
+                    item.querySelector('.remover-item').addEventListener('click', e => {{ e.stopPropagation(); item.remove(); atualizar(); }});
+                    item.querySelector('.alternar-item').addEventListener('click', e => {{
+                        e.stopPropagation();
+                        const vaiAbrir = item.classList.contains('recolhido');
+                        if (vaiAbrir) {{
+                            itens.querySelectorAll('.item-orcamento').forEach(outro => {{ if (outro !== item) alternarRecolhido(outro, true); }});
+                        }}
+                        alternarRecolhido(item, !vaiAbrir);
+                    }});
+                    item.querySelector('.item-cabecalho').addEventListener('click', e => {{
+                        if (e.target.closest('button')) return;
+                        const vaiAbrir = item.classList.contains('recolhido');
+                        if (vaiAbrir) {{
+                            itens.querySelectorAll('.item-orcamento').forEach(outro => {{ if (outro !== item) alternarRecolhido(outro, true); }});
+                        }}
+                        alternarRecolhido(item, !vaiAbrir);
+                    }});
+
+                    const spanQtd = item.querySelector('.qtd-valor');
+                    item.querySelector('.qtd-mais').addEventListener('click', e => {{
+                        e.stopPropagation();
+                        spanQtd.textContent = (parseInt(spanQtd.textContent) || 1) + 1;
+                        atualizar();
+                    }});
+                    item.querySelector('.qtd-menos').addEventListener('click', e => {{
+                        e.stopPropagation();
+                        const qtd = parseInt(spanQtd.textContent) || 1;
+                        if (qtd > 1) {{
+                            spanQtd.textContent = qtd - 1;
+                            atualizar();
+                        }}
+                    }});
+
                     ligarBusca(item.querySelector('.busca-material'), item.querySelector('[name="item_material_id"]'));
+
+                    const criarComplemento = (dadosComp = null) => {{
+                        const comp = modeloComplemento.content.cloneNode(true).querySelector('.complemento-linha');
+                        const selLado = comp.querySelector('.complemento-lado');
+                        preencherSelectLados(selLado);
+                        conectarAjudaMedida(comp.querySelector('.complemento-comprimento'), () => comp.querySelector('.complemento-select').selectedOptions[0]?.dataset.unidade !== 'unidade');
+                        conectarAjudaMedida(comp.querySelector('.complemento-largura'));
+                        ligarBusca(comp.querySelector('.busca-adicional'), comp.querySelector('.complemento-select'));
+                        comp.querySelector('.remover-complemento').addEventListener('click', () => {{ comp.remove(); atualizar(); }});
+                        comp.addEventListener('input', atualizar);
+                        comp.addEventListener('change', atualizar);
+                        if (dadosComp) {{
+                            const sel = comp.querySelector('.complemento-select');
+                            if (dadosComp.adicional_id) {{
+                                sel.value = dadosComp.adicional_id;
+                                comp.querySelector('.complemento-descricao').value = dadosComp.descricao || '';
+                            }} else {{
+                                sel.value = '';
+                                comp.querySelector('.complemento-descricao').value = dadosComp.descricao || dadosComp.nome || '';
+                            }}
+                            selLado.value = dadosComp.lado || 'manual';
+                            comp.querySelector('.complemento-comprimento').value = dadosComp.medida ?? dadosComp.comprimento ?? 1;
+                            comp.querySelector('.complemento-largura').value = dadosComp.largura ?? 0.10;
+                        }}
+                        item.querySelector('.lista-complementos').append(comp);
+                        atualizar();
+                        return comp;
+                    }};
+                    item.querySelector('.adicionar-complemento').addEventListener('click', () => criarComplemento(null));
+
                     const criarAcabamento = (origem, dadosAcabamento = null) => {{
                         const acabamento = modeloAcabamento.content.cloneNode(true).querySelector('.acabamento-linha');
+                        const selLado = acabamento.querySelector('.acabamento-lado');
+                        preencherSelectLados(selLado);
                         conectarAjudaMedida(acabamento.querySelector('.acabamento-quantidade'), () => acabamento.querySelector('.acabamento-select').selectedOptions[0]?.dataset.unidade !== 'unidade');
                         conectarAjudaMedida(acabamento.querySelector('.acabamento-largura'), () => acabamento.querySelector('.acabamento-select').selectedOptions[0]?.dataset.unidade === 'm²');
                         acabamento.querySelector('.remover-acabamento').addEventListener('click', () => {{ acabamento.remove(); atualizar(); }});
@@ -1463,6 +1979,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         acabamento.addEventListener('change', atualizar);
                         if (dadosAcabamento) {{
                             acabamento.querySelector('.acabamento-select').value = dadosAcabamento.acabamento_id || '';
+                            selLado.value = dadosAcabamento.lado || 'manual';
                             acabamento.querySelector('.acabamento-descricao').value = dadosAcabamento.descricao || '';
                             acabamento.querySelector('.acabamento-quantidade').value = dadosAcabamento.medida ?? dadosAcabamento.quantidade ?? 1;
                             acabamento.querySelector('.acabamento-largura').value = dadosAcabamento.largura_m ?? 1;
@@ -1471,7 +1988,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                                 acabamento.classList.add('acabamento-aux');
                                 const titulo = document.createElement('div');
                                 titulo.className = 'aux-titulo';
-                                titulo.textContent = `Acabamento auxiliar de: {{origem.querySelector('.acabamento-select').selectedOptions[0]?.textContent.split(' - ')[0] || 'acabamento acima'}}`;
+                                titulo.textContent = `Acabamento auxiliar de: ${{origem.querySelector('.acabamento-select').selectedOptions[0]?.textContent.split(' - ')[0] || 'acabamento acima'}}`;
                                 acabamento.prepend(titulo);
                             }}
                             origem ? origem.after(acabamento) : item.querySelector('.lista-acabamentos').append(acabamento);
@@ -1479,6 +1996,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             const select = acabamento.querySelector('.acabamento-select');
                             const simples = [...select.options].find(opcao => opcao.dataset.unidade !== 'm² + linear');
                             if (simples) select.value = simples.value;
+                            selLado.value = origem.querySelector('.acabamento-lado').value;
                             acabamento.querySelector('.acabamento-descricao').value = origem.querySelector('.acabamento-descricao').value;
                             acabamento.querySelector('.acabamento-quantidade').value = origem.querySelector('.acabamento-quantidade').value;
                             acabamento.style.marginLeft = '';
@@ -1486,7 +2004,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             acabamento.querySelector('.acabamento-aux-flag').value = '1';
                             const titulo = document.createElement('div');
                             titulo.className = 'aux-titulo';
-                            titulo.textContent = `Acabamento auxiliar de: {{origem.querySelector('.acabamento-select').selectedOptions[0]?.textContent.split(' - ')[0] || 'acabamento acima'}}`;
+                            titulo.textContent = `Acabamento auxiliar de: ${{origem.querySelector('.acabamento-select').selectedOptions[0]?.textContent.split(' - ')[0] || 'acabamento acima'}}`;
                             acabamento.prepend(titulo);
                             origem.after(acabamento);
                         }} else {{
@@ -1506,11 +2024,9 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         item.querySelector('[name="item_material_id"]').value = dadosItem.material_id || '';
                         item.querySelector('[name="item_comprimento"]').value = dadosItem.comprimento || 1;
                         item.querySelector('[name="item_largura"]').value = dadosItem.largura || 1;
-                        // Se houver quantidade salva, restaura no stepper
-                        const qtdSalva = dadosItem.quantidade_pecas || 1;
-                        item.querySelector('.qtd-valor').textContent = qtdSalva;
+                        item.querySelector('.qtd-valor').textContent = dadosItem.quantidade_pecas || 1;
                         if (dadosItem.observacao_item) item.querySelector('[name="item_observacao"]').value = dadosItem.observacao_item;
-                        
+                        (dadosItem.complementos || []).forEach(criarComplemento);
                         let acabamentoPrincipal = null;
                         (dadosItem.acabamentos || []).forEach(dadosAcabamento => {{
                             const origem = dadosAcabamento.auxiliar ? acabamentoPrincipal : null;
@@ -1519,9 +2035,24 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         }});
                     }}
                     atualizar();
+                    if (!restaurandoRascunho && !dadosItem) {{
+                        item.scrollIntoView({{ behavior: 'smooth', block: 'nearest' }});
+                    }}
                     return item;
                 }};
-                document.getElementById('adicionar-item').addEventListener('click', () => adicionarItem());
+
+                document.getElementById('adicionar-item').addEventListener('click', () => adicionarItem(null, true));
+                document.getElementById('recolher-todos').addEventListener('click', () => {{
+                    itens.querySelectorAll('.item-orcamento').forEach(it => alternarRecolhido(it, true));
+                }});
+                document.getElementById('expandir-todos').addEventListener('click', () => {{
+                    itens.querySelectorAll('.item-orcamento').forEach(it => alternarRecolhido(it, false));
+                }});
+                formulario.addEventListener('invalid', evento => {{
+                    const item = evento.target.closest('.item-orcamento');
+                    if (item && item.classList.contains('recolhido')) alternarRecolhido(item, false);
+                }}, true);
+
                 ligarBusca(document.getElementById('busca-cliente'), document.querySelector('[name="cliente_id"]'));
                 document.querySelector('[name="entrada_valor"]').addEventListener('input', atualizar);
                 document.querySelector('[name="desconto_percentual"]').addEventListener('input', atualizar);
@@ -1529,12 +2060,16 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 formulario.addEventListener('input', salvarRascunho);
                 formulario.addEventListener('change', salvarRascunho);
                 formulario.addEventListener('submit', salvarRascunho);
+
                 if (dadosEdicao) {{
                     document.querySelector('[name="cliente_id"]').value = dadosEdicao.cliente_id || '';
                     document.querySelector('[name="forma_pagamento_id"]').value = dadosEdicao.forma_pagamento_id || '';
                     document.querySelector('[name="entrada_valor"]').value = dadosEdicao.entrada_valor || 0;
                     document.querySelector('[name="observacoes"]').value = dadosEdicao.observacoes || '';
-                    (dadosEdicao.itens || []).forEach(adicionarItem);
+                    (dadosEdicao.itens || []).forEach(d => adicionarItem(d, true));
+                    if ((dadosEdicao.itens || []).length > 1) {{
+                        itens.querySelectorAll('.item-orcamento').forEach(it => alternarRecolhido(it, true));
+                    }}
                 }} else {{
                     const parametros = new URLSearchParams(window.location.search);
                     if (parametros.get('novo') === '1') {{
@@ -1553,14 +2088,13 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         document.querySelector('[name="desconto_percentual"]').value = rascunho.desconto_percentual || '0';
                         document.querySelector('[name="gordura_percentual"]').value = rascunho.gordura_percentual || '0';
                         document.querySelector('[name="observacoes"]').value = rascunho.observacoes || '';
-                        rascunho.itens.forEach(adicionarItem);
+                        rascunho.itens.forEach(d => adicionarItem(d, true));
                         restaurandoRascunho = false;
                         atualizar();
                     }} else {{
-                        adicionarItem();
+                        adicionarItem(null, false);
                     }}
                 }}
-
             }})();
         </script>
         """,
@@ -1786,7 +2320,6 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
         <div class="panel"><h3>Formas de pagamento</h3><form method="POST" action="/salvar_forma_pagamento" class="forma-pagamento-form"><div><label>Nome</label><input name="nome" placeholder="Pix, cartão, transferência..." required></div><div><label>Descrição</label><input name="descricao"></div><button type="submit">Adicionar forma</button></form><table><tr><th>Forma</th><th>Descrição</th><th>Ações</th></tr>{formas}</table></div>
     """
     return pagina_com_abas_financeiras(lancamentos_html)
-
 def campos_permissoes(permissoes=None):
     permissoes = permissoes or {}
     campos = []
@@ -2086,15 +2619,6 @@ class MeuServidor(SimpleHTTPRequestHandler):
             redirecionar(self, '/login')
             return
 
-        if caminho == '/sair':
-            registrar_auditoria(usuario, 'saiu', 'sessao', usuario['id'])
-            cookies = SimpleCookie()
-            cookies.load(self.headers.get('Cookie', ''))
-            cookie = cookies.get('sessao')
-            if cookie:
-                SESSOES.pop(cookie.value, None)
-            redirecionar(self, '/login', limpar_sessao=True)
-            return
         if caminho == '/plano_pdf':
             if not pode_acessar(usuario, '/plano'):
                 self.send_error(403, 'Sem permissão')
@@ -2195,26 +2719,56 @@ class MeuServidor(SimpleHTTPRequestHandler):
             nome = valor('nome').strip()
             if codigo and nome:
                 tipo = valor('tipo', 'material')
-                unidade = {
-                    'material': valor('unidade_material', 'm²'),
-                    'acabamento': valor('unidade_acabamento', 'm²'),
-                    'servico': valor('unidade_servico', 'unidade'),
-                }.get(tipo, 'm²')
-                preco_linear = float(valor('preco_linear', '0') or '0')
-                preco_formulario = {
-                    'material': valor('preco_material', '0'),
-                    'acabamento': valor('preco_unitario', '0'),
-                    'servico': valor('preco_servico', '0'),
-                }.get(tipo, '0')
-                if tipo not in ('material', 'acabamento', 'servico'):
+                if tipo not in ('material', 'adicional', 'acabamento', 'servico'):
                     tipo = 'material'
+
+                material_id = novo_id('MAT')
+                preco_linear = 0.0
+                largura_m = 0.0
+                material_base_id = ''
+                preco_principal = 0.0
+
                 if tipo == 'material':
                     unidade = 'm²'
-                elif unidade not in ('m²', 'metro linear', 'unidade', 'm² + linear'):
-                    unidade = 'm²'
-                material_id = novo_id('MAT')
-                base = next((m for m in banco_materiais if m.get('id') == valor('material_base_id') and m.get('ativo', True)), None)
-                preco_principal = float(base['preco_unitario']) if base and unidade == 'm² + linear' else float(preco_formulario or '0')
+                    preco_principal = float(valor('preco_material', '0') or '0')
+                elif tipo == 'adicional':
+                    unidade = valor('unidade_adicional', 'm²')
+                    if unidade not in ('m²', 'metro linear', 'unidade', 'm² + linear'):
+                        unidade = 'm²'
+                    base_id = valor('material_base_adicional', '__peca__')
+                    preco_adicional = float(valor('preco_adicional', '0') or '0')
+                    if unidade in ('m²', 'm² + linear'):
+                        if base_id == '__peca__':
+                            material_base_id = '__peca__'
+                            preco_principal = 0.0
+                        else:
+                            base = next((m for m in banco_materiais if m.get('id') == base_id and m.get('ativo', True)), None)
+                            if base:
+                                material_base_id = base['id']
+                                preco_principal = float(base['preco_unitario'])
+                            else:
+                                material_base_id = ''
+                                preco_principal = preco_adicional
+                        if unidade == 'm² + linear':
+                            largura_m = float(valor('largura_adicional', '0') or '0')
+                            preco_linear = float(valor('preco_linear_adicional', '0') or '0')
+                    else:
+                        preco_principal = preco_adicional
+                elif tipo == 'acabamento':
+                    unidade = valor('unidade_acabamento', 'm²')
+                    if unidade not in ('m²', 'metro linear', 'unidade', 'm² + linear'):
+                        unidade = 'm²'
+                    preco_linear = float(valor('preco_linear', '0') or '0')
+                    largura_m = float(valor('largura_m', '0') or '0')
+                    base = next((m for m in banco_materiais if m.get('id') == valor('material_base_id') and m.get('ativo', True)), None)
+                    material_base_id = base['id'] if base else ''
+                    preco_principal = float(base['preco_unitario']) if base and unidade == 'm² + linear' else float(valor('preco_unitario', '0') or '0')
+                else:
+                    unidade = valor('unidade_servico', 'unidade')
+                    if unidade not in ('m²', 'metro linear', 'unidade', 'm² + linear'):
+                        unidade = 'unidade'
+                    preco_principal = float(valor('preco_servico', '0') or '0')
+
                 banco_materiais.append({
                     "id": material_id,
                     "tipo": tipo,
@@ -2224,9 +2778,9 @@ class MeuServidor(SimpleHTTPRequestHandler):
                     "unidade": unidade,
                     "preco_unitario": preco_principal,
                     "preco_linear": preco_linear,
-                    "material_base_id": base['id'] if base else '',
-                    "largura_m": float(valor('largura_m', '0') or '0'),
-                    "permite_auxiliar": valor('permite_auxiliar') == '1',
+                    "material_base_id": material_base_id,
+                    "largura_m": largura_m,
+                    "permite_auxiliar": valor('permite_auxiliar') == '1' if tipo in ('acabamento', 'servico') else False,
                     "ativo": True,
                 })
                 registrar_auditoria(usuario, 'criou', 'material', material_id, nome)
@@ -2242,20 +2796,54 @@ class MeuServidor(SimpleHTTPRequestHandler):
             unidade = valor('unidade', 'm²')
             try:
                 preco = float(valor('preco_unitario', '0') or '0')
-                preco_linear = float(valor('preco_linear', '0'))
+                preco_linear = float(valor('preco_linear', '0') or '0')
                 largura_m = float(valor('largura_m', '0') or '0')
             except ValueError:
                 preco = -1
                 preco_linear = -1
                 largura_m = -1
-            base = next((m for m in banco_materiais if m.get('id') == valor('material_base_id') and m.get('ativo', True)), None)
-            if base and unidade == 'm² + linear':
-                preco = float(base['preco_unitario'])
-            if material and nome and tipo in ('material', 'acabamento', 'servico') and preco >= 0 and preco_linear >= 0 and largura_m >= 0:
+
+            base_id_req = valor('material_base_id', '')
+            material_base_id = ''
+            if tipo == 'adicional':
+                if unidade in ('m²', 'm² + linear'):
+                    if base_id_req == '__peca__':
+                        material_base_id = '__peca__'
+                        preco = 0.0
+                    else:
+                        base = next((m for m in banco_materiais if m.get('id') == base_id_req and m.get('ativo', True)), None)
+                        if base:
+                            material_base_id = base['id']
+                            preco = float(base['preco_unitario'])
+                    if unidade != 'm² + linear':
+                        largura_m = 0.0
+                        preco_linear = 0.0
+                else:
+                    largura_m = 0.0
+                    preco_linear = 0.0
+            elif tipo == 'acabamento':
+                base = next((m for m in banco_materiais if m.get('id') == base_id_req and m.get('ativo', True)), None)
+                material_base_id = base['id'] if base else ''
+                if base and unidade == 'm² + linear':
+                    preco = float(base['preco_unitario'])
+            elif tipo == 'material':
+                unidade = 'm²'
+                largura_m = 0.0
+                preco_linear = 0.0
+            else:
+                largura_m = 0.0
+                preco_linear = 0.0
+
+            if material and nome and tipo in ('material', 'adicional', 'acabamento', 'servico') and preco >= 0 and preco_linear >= 0 and largura_m >= 0:
                 tipo_anterior = material.get('tipo', 'material')
                 vinculado = any(
                     orcamento.get('material_id') == material['id']
-                    or any(item.get('material_id') == material['id'] or any(acab.get('acabamento_id') == material['id'] for acab in item.get('acabamentos', [])) for item in orcamento.get('itens', []))
+                    or any(
+                        item.get('material_id') == material['id']
+                        or any(acab.get('acabamento_id') == material['id'] for acab in item.get('acabamentos', []))
+                        or any(comp.get('adicional_id') == material['id'] for comp in item.get('complementos', []))
+                        for item in orcamento.get('itens', [])
+                    )
                     for orcamento in banco_orcamentos
                 )
                 if not vinculado or tipo == tipo_anterior:
@@ -2267,9 +2855,9 @@ class MeuServidor(SimpleHTTPRequestHandler):
                         'unidade': 'm²' if tipo == 'material' else unidade if unidade in ('m²', 'metro linear', 'unidade', 'm² + linear') else 'm²',
                         'preco_unitario': preco,
                         'preco_linear': preco_linear,
-                        'material_base_id': base['id'] if base else '',
+                        'material_base_id': material_base_id,
                         'largura_m': largura_m,
-                        'permite_auxiliar': valor('permite_auxiliar') == '1',
+                        'permite_auxiliar': valor('permite_auxiliar') == '1' if tipo in ('acabamento', 'servico') else False,
                     })
                     registrar_auditoria(usuario, 'alterou', 'material', material['id'], nome)
             redirecionar(self, '/materiais')
@@ -2517,6 +3105,145 @@ class MeuServidor(SimpleHTTPRequestHandler):
                     preco_linear_item = float(material.get('preco_linear', 0) or 0) if item_combinado else 0
                     material_base = next((base for base in banco_materiais if base.get('id') == material.get('material_base_id') and base.get('ativo', True)), {}) if item_combinado else {}
                     total_item = (area * preco_material + comprimento * preco_linear_item) * qtd_pecas
+
+                    complementos = []
+                    comp_ids = dados.get(f'complemento_id_{indice}', [])
+                    comp_lados = dados.get(f'complemento_lado_{indice}', [])
+                    comp_descricoes = dados.get(f'complemento_descricao_{indice}', [])
+                    comp_comprimentos = dados.get(f'complemento_comprimento_{indice}', [])
+                    comp_larguras = dados.get(f'complemento_largura_{indice}', [])
+
+                    if not (len(comp_ids) == len(comp_descricoes) == len(comp_comprimentos) == len(comp_larguras)):
+                        raise ValueError('Adicionais da peça incompletos')
+
+                    for pos_c, (adic_id, detalhe_c, comp_txt_c, larg_txt_c) in enumerate(zip(comp_ids, comp_descricoes, comp_comprimentos, comp_larguras)):
+                        adic_id = adic_id.strip()
+                        detalhe_c = detalhe_c.strip()
+                        medida_c = float(comp_txt_c)
+                        if medida_c <= 0:
+                            raise ValueError('Medida do adicional inválida')
+
+                        if adic_id:
+                            adicional = next((m for m in banco_materiais if m['id'] == adic_id and m.get('ativo', True) and m.get('tipo') == 'adicional'), None)
+                            if not adicional:
+                                raise ValueError('Adicional inválido')
+                            unidade_c = adicional.get('unidade', 'm²')
+                            nome_c = adicional['nome']
+                            base_id_c = adicional.get('material_base_id', '')
+                            preco_lin_c = float(adicional.get('preco_linear', 0) or 0)
+
+                            if unidade_c in ('unidade', 'metro linear'):
+                                larg_c = 0.0
+                                area_c = 0.0
+                                preco_m2_c = float(adicional.get('preco_unitario', 0) or 0)
+                                subtotal_m2_c = medida_c * preco_m2_c
+                                subtotal_lin_c = 0.0
+                                subtotal_c = subtotal_m2_c * qtd_pecas
+                                mat_id_c = ''
+                                mat_nome_c = ''
+                                mesmo_material = False
+                            else:
+                                larg_c = float(adicional.get('largura_m', 0) or 0) if unidade_c == 'm² + linear' else float(larg_txt_c)
+                                if larg_c <= 0:
+                                    raise ValueError('Largura do adicional inválida')
+                                area_c = medida_c * larg_c
+                                mesmo_material = base_id_c == '__peca__'
+                                if mesmo_material:
+                                    mat_comp = material_base if (item_combinado and material_base) else material
+                                    mat_id_c = mat_comp['id']
+                                    mat_nome_c = mat_comp['nome']
+                                    preco_m2_c = preco_material
+                                elif base_id_c:
+                                    mat_comp = next((m for m in banco_materiais if m['id'] == base_id_c and m.get('ativo', True)), None)
+                                    mat_id_c = mat_comp['id'] if mat_comp else ''
+                                    mat_nome_c = mat_comp['nome'] if mat_comp else ''
+                                    preco_m2_c = float(mat_comp['preco_unitario']) if mat_comp else float(adicional.get('preco_unitario', 0) or 0)
+                                else:
+                                    mat_id_c = ''
+                                    mat_nome_c = ''
+                                    preco_m2_c = float(adicional.get('preco_unitario', 0) or 0)
+                                subtotal_m2_c = area_c * preco_m2_c
+                                subtotal_lin_c = medida_c * preco_lin_c if unidade_c == 'm² + linear' else 0.0
+                                subtotal_c = (subtotal_m2_c + subtotal_lin_c) * qtd_pecas
+                        else:
+                            if not detalhe_c:
+                                raise ValueError('Nome do adicional personalizado inválido')
+                            larg_c = float(larg_txt_c)
+                            if larg_c <= 0:
+                                raise ValueError('Largura do adicional inválida')
+                            unidade_c = 'm²'
+                            nome_c = detalhe_c
+                            detalhe_c = ''
+                            area_c = medida_c * larg_c
+                            mesmo_material = True
+                            mat_comp = material_base if (item_combinado and material_base) else material
+                            mat_id_c = mat_comp['id']
+                            mat_nome_c = mat_comp['nome']
+                            preco_m2_c = preco_material
+                            preco_lin_c = 0.0
+                            subtotal_m2_c = area_c * preco_m2_c
+                            subtotal_lin_c = 0.0
+                            subtotal_c = subtotal_m2_c * qtd_pecas
+
+                        complementos.append({
+                            'adicional_id': adic_id,
+                            'lado': comp_lados[pos_c] if pos_c < len(comp_lados) else 'manual',
+                            'nome': nome_c,
+                            'descricao': detalhe_c,
+                            'unidade': unidade_c,
+                            'material_id': mat_id_c,
+                            'material_nome': mat_nome_c,
+                            'mesmo_material': mesmo_material,
+                            'medida': medida_c,
+                            'comprimento': medida_c,
+                            'largura': larg_c,
+                            'area_m2': area_c,
+                            'preco_material_m2': preco_m2_c,
+                            'preco_linear': preco_lin_c,
+                            'valor_m2': subtotal_m2_c * qtd_pecas,
+                            'valor_linear': subtotal_lin_c * qtd_pecas,
+                            'valor_total': subtotal_c,
+                            'quantidade_pecas': qtd_pecas,
+                        })
+                        total_item += subtotal_c
+
+                    acabamentos = []
+                    acabamentos_ids = dados.get(f'acabamento_id_{indice}', [])
+                    acabamentos_lados = dados.get(f'acabamento_lado_{indice}', [])
+                    acabamentos_descricoes = dados.get(f'acabamento_descricao_{indice}', [])
+                    acabamentos_quantidades = dados.get(f'acabamento_quantidade_{indice}', [])
+                    acabamentos_larguras = dados.get(f'acabamento_largura_{indice}', [])
+                    acabamentos_aux = dados.get(f'acabamento_aux_{indice}', [])
+                    
+                    if not (len(acabamentos_ids) == len(acabamentos_descricoes) == len(acabamentos_quantidades) == len(acabamentos_larguras)):
+                        raise ValueError('Acabamentos incompletos')
+
+                    for posicao_acabamento, (acabamento_id, detalhe, medida_texto, largura_texto) in enumerate(zip(acabamentos_ids, acabamentos_descricoes, acabamentos_quantidades, acabamentos_larguras)):
+                        acabamento = next((item for item in banco_materiais if item['id'] == acabamento_id and item.get('tipo') in ('acabamento', 'servico')), None)
+                        medida = float(medida_texto)
+                        largura_acabamento = float(largura_texto)
+                        detalhe = detalhe.strip()
+                        if not acabamento or not detalhe or medida <= 0:
+                            raise ValueError('Acabamento inválido')
+                        
+                        unidade = acabamento.get('unidade', 'metro linear')
+                        preco_unitario = preco_m2_acabamento(acabamento)
+                        preco_linear = float(acabamento.get('preco_linear', 0))
+                        largura_cadastrada = float(acabamento.get('largura_m', 0) or 0)
+                        registro_acabamento = {
+                            'acabamento_id': acabamento['id'],
+                            'lado': acabamentos_lados[posicao_acabamento] if posicao_acabamento < len(acabamentos_lados) else 'manual',
+                            'nome': acabamento['nome'],
+                            'descricao': detalhe,
+                            'unidade': unidade,
+                            'preco_unitario': preco_unitario,
+                            'medida': medida,
+                            'largura_m': largura_acabamento,
+                            'auxiliar': posicao_acabamento < len(acabamentos_aux) and acabamentos_aux[posicao_acabamento] == '1',
+                            'quantidade_pecas': qtd_pecas
+                        }
+                        total_item += subtotal_c
+
                     acabamentos = []
                     acabamentos_ids = dados.get(f'acabamento_id_{indice}', [])
                     acabamentos_descricoes = dados.get(f'acabamento_descricao_{indice}', [])
@@ -2592,6 +3319,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
                         'material_base_nome': material_base.get('nome', ''),
                         'preco_linear_principal': preco_linear_item,
                         'valor_linear_principal': comprimento * preco_linear_item * qtd_pecas,
+                        'complementos': complementos,
                         'acabamentos': acabamentos,
                         'quantidade_pecas': qtd_pecas,
                         'valor_total': total_item,
@@ -2627,7 +3355,10 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 numero = orcamento_existente['numero'] if orcamento_existente else novo_numero_orcamento()
                 numero_novo = numero
                 primeiro_item = itens[0]
-                nomes_materiais = ', '.join(dict.fromkeys(item['material_nome'] for item in itens))
+                nomes_materiais = ', '.join(dict.fromkeys(
+                    [item['material_nome'] for item in itens]
+                    + [comp['material_nome'] for item in itens for comp in item.get('complementos', []) if comp.get('material_nome')]
+                ))
                 valor_entrega = round(total_final - entrada_valor, 2)
                 data_orcamento = datetime.now().date()
                 dados_orcamento = {
@@ -2655,7 +3386,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
                     "material_nome": nomes_materiais,
                     "material_id": primeiro_item['material_id'],
                     "itens": itens,
-                    "quantidade": sum(item['area_m2'] * item.get('quantidade_pecas', 1) for item in itens),
+                    "quantidade": sum((item['area_m2'] + sum(c.get('area_m2', 0) for c in item.get('complementos', []))) * item.get('quantidade_pecas', 1) for item in itens),
                     "unidade": 'm²',
                     "largura": primeiro_item['comprimento'],
                     "altura": primeiro_item['largura'],
@@ -2681,14 +3412,12 @@ class MeuServidor(SimpleHTTPRequestHandler):
 
         self.send_response(404)
         self.end_headers()
-        
-if __name__ == '__main__':
-    # ... resto do código do servidor ...
 
-    if __name__ == '__main__':
-        porta = int(os.environ.get('PORT', 5000))
-        endereco = ('0.0.0.0', porta)
-        servidor = ThreadingHTTPServer(endereco, MeuServidor)
-        servidor.daemon_threads = True
-        print(f"Sistema online na porta {porta}...")
-        servidor.serve_forever()
+
+if __name__ == '__main__':
+    porta = int(os.environ.get('PORT', 5000))
+    endereco = ('0.0.0.0', porta)
+    servidor = ThreadingHTTPServer(endereco, MeuServidor)
+    servidor.daemon_threads = True
+    print(f"Sistema online na porta {porta}...")
+    servidor.serve_forever()
