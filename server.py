@@ -1347,7 +1347,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
     return pagina_base(
         "/orcamentos",
         f"""
-        <style>
+<style>
             .form-orcamento {{ display: grid; gap: 18px; }}
             .campo-medida {{ min-width: 0; }}
             .medida-ajuda {{ display: block; margin-top: 6px; padding: 7px 10px; border: 1px solid #cfe2d7; border-radius: 6px; background: #edf6f0; color: #285d46; font-size: 12px; line-height: 1.4; }}
@@ -1384,15 +1384,86 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .acabamento-cabecalho h4 {{ margin: 0; font-size: 13.5px; color: #364941; }}
             .acabamento-cabecalho button {{ width: auto; min-height: 34px; padding: 6px 14px; font-size: 12.5px; }}
             .lista-complementos, .lista-acabamentos {{ display: grid; gap: 8px; }}
-            .complemento-linha, .acabamento-linha {{ display: grid; grid-template-columns: minmax(180px, 1.35fr) minmax(200px, 1.35fr) minmax(110px, .75fr) minmax(105px, .75fr) auto; align-items: start; gap: 8px; padding: 10px 12px; border: 1px solid #e3ebe6; border-radius: 8px; background: #f8fbf9; }}
+            
+            /* Layout limpo em 2 andares com alinhamento pelo topo */
+            .complemento-linha, .acabamento-linha {{ 
+                display: grid; 
+                grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 38px; 
+                align-items: start; 
+                gap: 12px; 
+                padding: 14px; 
+                border: 1px solid #d5e0da; 
+                border-radius: 8px; 
+                background: #f8fbf9; 
+            }}
+
+            /* Andar 1: O que é (Esquerda) | Onde aplicar (Direita) | Botão X (Canto) */
+            .complemento-linha > div:nth-child(1),
+            .acabamento-linha > div:nth-child(1) {{
+                grid-column: 1 / 2;
+            }}
+
+            .complemento-linha > div:nth-child(2),
+            .acabamento-linha > div:nth-child(2) {{
+                grid-column: 2 / 3;
+            }}
+
+            /* Botão X fixo no canto superior direito, alinhado com os inputs */
+            .complemento-linha > .remover-complemento,
+            .acabamento-linha > .remover-acabamento {{
+                grid-column: 3 / 4;
+                grid-row: 1 / 2;
+                margin-top: 23px;
+                width: 38px;
+                min-width: 38px;
+                height: 42px;
+                padding: 0;
+                display: grid;
+                place-items: center;
+            }}
+
+            /* Andar 2: Medidas e Subtotal em uma faixa organizada abaixo */
+            .complemento-linha.com-largura, .acabamento-linha.com-largura {{ 
+                grid-template-columns: repeat(3, minmax(0, 1fr)) 38px; 
+            }}
+
+            .complemento-linha.com-largura > div:nth-child(1),
+            .acabamento-linha.com-largura > div:nth-child(1) {{
+                grid-column: 1 / 3;
+            }}
+
+            .complemento-linha.com-largura > div:nth-child(2),
+            .acabamento-linha.com-largura > div:nth-child(2) {{
+                grid-column: 3 / 4;
+            }}
+
+            .complemento-linha.com-largura > .remover-complemento,
+            .acabamento-linha.com-largura > .remover-acabamento {{
+                grid-column: 4 / 5;
+            }}
+
+            /* Destaque visual no Subtotal para leitura rápida */
+            .complemento-subtotal, .acabamento-subtotal {{
+                background: #eef5f1 !important;
+                border-color: #c5d9ce !important;
+                color: var(--green-dark) !important;
+                font-weight: 700;
+            }}
+
+            /* Garante que nenhum campo estoure o limite da grade */
+            .complemento-linha > div, .acabamento-linha > div,
+            .complemento-linha select, .acabamento-linha select,
+            .complemento-linha input, .acabamento-linha input {{
+                min-width: 0;
+                max-width: 100%;
+            }}
+
             .acabamento-linha {{ border-color: #e6eae7; background: #fbfcfb; }}
-            .complemento-linha.com-largura, .acabamento-linha.com-largura {{ grid-template-columns: minmax(170px, 1.25fr) minmax(185px, 1.25fr) minmax(95px, .7fr) minmax(95px, .7fr) minmax(100px, .7fr) auto; }}
             .complemento-linha .remover-complemento, .acabamento-linha .remover-acabamento {{ align-self: end; }}
             .lado-wrap {{ display: grid; gap: 6px; }}
             .medida-auto {{ background: #f1f6f3 !important; color: #1f543f; font-weight: 650; }}
             .formula-lado {{ display: block; margin-top: 4px; color: #47735d; font-size: 11px; font-weight: 600; }}
             .formula-lado:empty {{ display: none; }}
-            .acabamento-linha {{ display: grid; grid-template-columns: minmax(170px, 1.35fr) minmax(130px, 1fr) minmax(95px, .7fr) minmax(95px, .7fr) minmax(105px, .7fr) auto; align-items: end; gap: 8px; padding: 10px 12px; border: 1px solid #e6eae7; border-radius: 8px; background: #fbfcfb; }}
             .complemento-linha button, .acabamento-linha button {{ width: auto; min-width: 38px; min-height: 40px; padding: 8px 10px; }}
             .acabamento-extra {{ grid-column: 1 / -1; }}
             .acabamento-extra button {{ min-height: 32px; font-size: 12px; }}
@@ -1438,7 +1509,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 .resumo-pagamento {{ justify-content: space-between; gap: 12px; }}
                 .acoes-orcamento button {{ width: 100%; }}
             }}
-        </style>
+        </style>        
         <div class="orcamento-topo"><h2>{'Revisão de orçamento ' + escape(editar) if orcamento_edicao else 'Criação de orçamento'}</h2>{'' if orcamento_edicao else '<a class="button secondary" href="/orcamentos?novo=1">+ Novo orçamento</a>'}</div>
         <div class="panel">
             <form method="POST" action="/salvar_orcamento" id="form-orcamento" class="form-orcamento">
@@ -1741,6 +1812,18 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             atualizarAjudaMedida(campoMedida, false, !porUnidade);
                             atualizarAjudaMedida(campoLargura, false, acabamentoPorArea);
                             linha.querySelector('.acabamento-medida-label').textContent = porUnidade ? 'Quantidade (un.)' : 'Comprimento (m)';
+                            if (porUnidade) {{
+                                campoMedida.step = '1';
+                                campoMedida.min = '1';
+                                if (campoMedida.value !== '') {{
+                                    const inteiro = Math.max(1, Math.round(Number(campoMedida.value) || 1));
+                                    if (Number(campoMedida.value) !== inteiro) campoMedida.value = inteiro;
+                                }}
+                            }} else {{
+                                campoMedida.step = '0.0001';
+                                campoMedida.min = '0.0001';
+                            }}
+
                             linha.querySelector('.acabamento-largura-label').textContent = 'Largura (m)';
                             linha.querySelector('.acabamento-largura-wrap').hidden = !acabamentoPorArea;
                             linha.classList.toggle('com-largura', acabamentoPorArea);
@@ -1827,6 +1910,18 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             campoLargura.required = porArea;
 
                             linha.querySelector('.complemento-medida-label').textContent = porUnidade ? 'Quantidade (un.)' : 'Comprimento (m)';
+                            if (porUnidade) {{
+                                campoMedida.step = '1';
+                                campoMedida.min = '1';
+                                if (campoMedida.value !== '') {{
+                                    const inteiro = Math.max(1, Math.round(Number(campoMedida.value) || 1));
+                                    if (Number(campoMedida.value) !== inteiro) campoMedida.value = inteiro;
+                                }}
+                            }} else {{
+                                campoMedida.step = '0.0001';
+                                campoMedida.min = '0.0001';
+                            }}
+
                             linha.querySelector('.complemento-largura-label').textContent = combinado ? 'Largura cadastrada (m)' : 'Largura (m)';
                             atualizarAjudaMedida(campoMedida, false, !porUnidade);
                             atualizarAjudaMedida(campoLargura, false, porArea);
@@ -3132,6 +3227,9 @@ class MeuServidor(SimpleHTTPRequestHandler):
                             base_id_c = adicional.get('material_base_id', '')
                             preco_lin_c = float(adicional.get('preco_linear', 0) or 0)
 
+                            if unidade_c == 'unidade' and not medida_c.is_integer():
+                                raise ValueError('Quantidade unitária deve ser um número inteiro')
+
                             if unidade_c in ('unidade', 'metro linear'):
                                 larg_c = 0.0
                                 area_c = 0.0
@@ -3227,6 +3325,8 @@ class MeuServidor(SimpleHTTPRequestHandler):
                             raise ValueError('Acabamento inválido')
                         
                         unidade = acabamento.get('unidade', 'metro linear')
+                        if unidade == 'unidade' and not medida.is_integer():
+                            raise ValueError('Quantidade unitária do acabamento deve ser um número inteiro')
                         preco_unitario = preco_m2_acabamento(acabamento)
                         preco_linear = float(acabamento.get('preco_linear', 0))
                         largura_cadastrada = float(acabamento.get('largura_m', 0) or 0)
