@@ -1270,10 +1270,10 @@ def renderizar_historico(usuario=None, ordem='recentes'):
 
     if not pode_acessar(usuario, '/historico', escrever=True):
         linhas_leitura = ''.join(
-            f"<tr><td>{escape(item.get('cliente_nome', ''))}</td><td>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td>{len(item.get('itens', [])) or 1}</td><td>{moeda(item.get('valor_total', 0))}</td><td>{escape(item.get('status', 'Em análise'))}</td><td><a class='link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}'>PDF</a></td></tr>"
+            f"<tr><td>{escape(item.get('cliente_nome', ''))}</td><td>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td>{len(item.get('itens', [])) or 1}</td><td>{moeda(item.get('valor_total', 0))}</td><td>{item.get('gordura_percentual', 0):g}%</td><td>{escape(item.get('status', 'Em análise'))}</td><td><a class='link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}'>PDF</a></td></tr>"
             for item in orcamentos_ordenados
-        ) or '<tr><td colspan="7" class="muted">Nenhum orçamento registrado.</td></tr>'
-        return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
+        ) or '<tr><td colspan="8" class="muted">Nenhum orçamento registrado.</td></tr>'
+        return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Gordura</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
     auditoria = ''.join(
         f"<tr><td>{escape(item.get('data_hora', ''))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
         for item in reversed(banco_auditoria[-30:])
@@ -1976,7 +1976,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
 
                         totalGeral += totalItem;
                     }});
-                    const gorduraPercentual = Math.max(0, Math.min(100, Number(document.querySelector('[name="gordura_percentual"]').value) || 0));
+                    const gorduraPercentual = Math.max(0, Number(document.querySelector('[name="gordura_percentual"]').value) || 0);
                     const descontoPercentual = Math.max(0, Math.min(100, Number(document.querySelector('[name="desconto_percentual"]').value) || 0));
                     const subtotalComGordura = totalGeral * (1 + gorduraPercentual / 100);
                     const valorDesconto = subtotalComGordura * descontoPercentual / 100;
@@ -3441,11 +3441,17 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 prazo_entrega_dias = 0
                 desconto_percentual = -1
                 gordura_percentual = -1
-            if not (0 <= desconto_percentual <= 100 and 0 <= gordura_percentual <= 100):
+            if not (0 <= desconto_percentual <= 100 and gordura_percentual >= 0):
                 itens = []
+            
             subtotal_itens = round(valor_total, 2)
+            
+            # DISTRIBUIÇÃO DA GORDURA: Multiplicamos o valor de cada item pela margem.
+            # Assim, o preço do item no PDF já será o preço final com lucro.
             for item in itens:
                 item['valor_total_com_gordura'] = round(float(item['valor_total']) * (1 + gordura_percentual / 100), 2)
+            
+            # O subtotal agora é a soma dos itens já com a gordura embutida
             subtotal_com_gordura = round(sum(float(item.get('valor_total_com_gordura', item['valor_total'])) for item in itens), 2)
             desconto_valor = round(subtotal_com_gordura * desconto_percentual / 100, 2)
             total_final = round(subtotal_com_gordura - desconto_valor, 2)
