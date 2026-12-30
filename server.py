@@ -975,10 +975,15 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
     <head>
         <meta charset="utf-8" />
         <title>Catalão Mármores e Granitos</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <style>
-            :root {{ color-scheme: light; --ink: #202b29; --muted: #71807c; --line: #e1e8e4; --canvas: #f4f6f5; --paper: #fff; --green: #276b58; --green-dark: #1d5143; --green-soft: #e8f2ed; --amber: #b77936; --shadow-soft: 0 8px 24px #1d342811; }}
+            :root {{ color-scheme: light; --ink: #202b29; --muted: #71807c; --line: #e1e8e4; --canvas: #f4f6f5; --paper: #fff; --green: #276b58; --green-dark: #1d5143; --green-soft: #e8f2ed; --amber: #b77936; --shadow-soft: 0 8px 24px #1d342811; --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }}
             * {{ box-sizing: border-box; }}
-            body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; min-height: 100vh; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }}
+            body {{ font-family: var(--font-sans); margin: 0; min-height: 100vh; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }}
+            button, input, select, textarea {{ font-family: var(--font-sans); }}
+            input[type="number"], .total-orcamento strong, .item-resumo-barra strong, .barra-fixa-info, .complemento-subtotal, .acabamento-subtotal, .kpi strong, .margem-valor, .tag-margem {{ font-variant-numeric: tabular-nums; }}
             .app {{ min-height: 100vh; }}
             .sidebar {{ position: fixed; inset: 0 auto 0 0; z-index: 2; display: flex; flex-direction: column; width: 248px; padding: 26px 16px 18px; background: linear-gradient(155deg, #243a33, #1d302a 72%); color: #f6faf7; box-shadow: 8px 0 30px #15251e12; }}
             .marca {{ display: flex; align-items: center; gap: 12px; padding: 0 10px 28px; color: inherit; text-decoration: none; }}
@@ -1730,10 +1735,14 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .rascunho-tag-aberto {{ display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #dff0e8; color: var(--green-dark); font-size: 10.5px; font-weight: 700; }}
             .rascunho-card-acoes {{ display: flex; align-items: center; gap: 8px; }}
             .rascunho-btn {{ width: auto !important; min-height: 34px !important; padding: 6px 12px !important; font-size: 12.5px !important; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }}
-            .alternar-visualizacao {{ display: inline-flex; border: 1px solid #d5e0da; border-radius: 8px; overflow: hidden; background: #eef3f0; }}
-            .alternar-visualizacao button {{ width: auto; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 0; background: transparent; color: #475a52; font-size: 12.5px; font-weight: 600; }}
-            .alternar-visualizacao button.ativo {{ background: #fff; color: var(--green-dark); box-shadow: 0 1px 3px #15251e18; }}
-            .alternar-visualizacao button:hover:not(.ativo) {{ background: #e3ece7; box-shadow: none; }}
+            .alternar-visualizacao {{ display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid #d5e0da; border-radius: 9px; background: #f4f7f5; }}
+            .alternar-visualizacao button {{ width: auto; min-height: 30px; padding: 4px 11px; border: 0; border-radius: 6px; background: transparent; color: #5c6d66; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }}
+            .alternar-visualizacao button svg {{ width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }}
+            .alternar-visualizacao button.ativo {{ background: #fff; color: var(--green-dark); box-shadow: 0 1px 3px #15251e1a; }}
+            .alternar-visualizacao button:hover:not(.ativo) {{ color: var(--ink); background: #e8efeb; box-shadow: none; }}
+            .itens-topo-acoes .btn-icone {{ display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }}
+            .itens-topo-acoes .btn-icone svg, .pagamento-topo .btn-icone svg {{ width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }}
+            .pagamento-topo .btn-icone {{ width: auto; min-height: 34px; padding: 6px 12px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }}
             .grupo-ambiente-cabecalho {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 10px 14px; border: 1px solid #cfe0d8; border-radius: 9px; background: #eef5f1; color: var(--green-dark); font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; }}
             .grupo-ambiente-cabecalho:hover {{ background: #e3efe9; }}
             .grupo-ambiente-meta {{ font-weight: 600; color: #466055; font-size: 12.5px; }}
@@ -1793,62 +1802,111 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .acabamento-cabecalho button {{ width: auto; min-height: 34px; padding: 6px 14px; font-size: 12.5px; }}
             .lista-complementos, .lista-acabamentos {{ display: grid; gap: 8px; }}
             
-            /* Layout limpo em 2 andares com alinhamento pelo topo */
-            .complemento-linha, .acabamento-linha {{ 
-                display: grid; 
-                grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 38px; 
-                align-items: start; 
-                gap: 12px; 
-                padding: 14px; 
-                border: 1px solid #d5e0da; 
-                border-radius: 8px; 
-                background: #f8fbf9; 
+            /* Cabeçalho e corpo recolhível para adicionais e acabamentos */
+            .complemento-linha, .acabamento-linha {{
+                border: 1px solid #d5e0da;
+                border-radius: 8px;
+                background: #f8fbf9;
+                overflow: hidden;
             }}
-
-            /* Andar 1: O que é (Esquerda) | Onde aplicar (Direita) | Botão X (Canto) */
-            .complemento-linha > div:nth-child(1),
-            .acabamento-linha > div:nth-child(1) {{
-                grid-column: 1 / 2;
+            .complemento-linha.recolhido, .acabamento-linha.recolhido {{
+                background: #f3f7f4;
             }}
-
-            .complemento-linha > div:nth-child(2),
-            .acabamento-linha > div:nth-child(2) {{
-                grid-column: 2 / 3;
+            .sub-cabecalho {{
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 8px 12px;
+                background: #f0f5f2;
+                border-bottom: 1px solid #e0e7e3;
+                cursor: pointer;
+                user-select: none;
             }}
-
-            /* Botão X fixo no canto superior direito, alinhado com os inputs */
-            .complemento-linha > .remover-complemento,
-            .acabamento-linha > .remover-acabamento {{
-                grid-column: 3 / 4;
-                grid-row: 1 / 2;
-                margin-top: 23px;
-                width: 38px;
-                min-width: 38px;
-                height: 42px;
-                padding: 0;
+            .complemento-linha.recolhido .sub-cabecalho,
+            .acabamento-linha.recolhido .sub-cabecalho {{
+                border-bottom: 0;
+            }}
+            .complemento-linha.recolhido .sub-cabecalho:hover,
+            .acabamento-linha.recolhido .sub-cabecalho:hover {{
+                background: #e7f0eb;
+            }}
+            .acabamento-linha.acabamento-aux .sub-cabecalho {{
+                background: #fff1d4;
+                border-bottom-color: #ebd3a1;
+            }}
+            .sub-titulo-wrap {{ min-width: 0; display: grid; gap: 1px; }}
+            .sub-titulo-wrap strong {{ font-size: 12.5px; color: var(--green-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+            .sub-resumo {{ font-size: 11.5px; color: #5b6d65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+            .sub-resumo strong {{ color: var(--green-dark); }}
+            .sub-cabecalho-acoes {{ display: flex; align-items: center; gap: 6px; flex: none; }}
+            .sub-cabecalho-acoes .alternar-sub {{
+                width: auto !important;
+                min-width: 0 !important;
+                min-height: 28px !important;
+                height: 28px !important;
+                padding: 0 10px !important;
+                font-size: 11.5px !important;
+                font-weight: 600;
+            }}
+            .sub-cabecalho-acoes .remover-complemento,
+            .sub-cabecalho-acoes .remover-acabamento {{
+                width: 28px !important;
+                min-width: 28px !important;
+                min-height: 28px !important;
+                height: 28px !important;
+                padding: 0 !important;
+                font-size: 12px !important;
                 display: grid;
                 place-items: center;
             }}
-
-            /* Andar 2: Medidas e Subtotal em uma faixa organizada abaixo */
-            .complemento-linha.com-largura, .acabamento-linha.com-largura {{ 
-                grid-template-columns: repeat(3, minmax(0, 1fr)) 38px; 
+            .sub-corpo {{
+                display: grid;
+                grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+                align-items: start;
+                gap: 12px;
+                padding: 12px 14px 14px;
             }}
-
-            .complemento-linha.com-largura > div:nth-child(1),
-            .acabamento-linha.com-largura > div:nth-child(1) {{
+            .complemento-linha.recolhido .sub-corpo,
+            .acabamento-linha.recolhido .sub-corpo {{
+                display: none;
+            }}
+            .complemento-linha.com-largura .sub-corpo,
+            .acabamento-linha.com-largura .sub-corpo {{
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }}
+            .complemento-linha .sub-corpo > div:nth-child(1),
+            .acabamento-linha .sub-corpo > div:nth-child(1) {{
+                grid-column: 1 / 2;
+            }}
+            .complemento-linha .sub-corpo > div:nth-child(2),
+            .acabamento-linha .sub-corpo > div:nth-child(2) {{
+                grid-column: 2 / 3;
+            }}
+            .complemento-linha.com-largura .sub-corpo > div:nth-child(1),
+            .acabamento-linha.com-largura .sub-corpo > div:nth-child(1) {{
                 grid-column: 1 / 3;
             }}
-
-            .complemento-linha.com-largura > div:nth-child(2),
-            .acabamento-linha.com-largura > div:nth-child(2) {{
+            .complemento-linha.com-largura .sub-corpo > div:nth-child(2),
+            .acabamento-linha.com-largura .sub-corpo > div:nth-child(2) {{
                 grid-column: 3 / 4;
             }}
-
-            .complemento-linha.com-largura > .remover-complemento,
-            .acabamento-linha.com-largura > .remover-acabamento {{
-                grid-column: 4 / 5;
+            .btn-alternar-secao {{
+                width: auto !important;
+                min-height: 28px !important;
+                height: 28px !important;
+                padding: 0 11px !important;
+                font-size: 11.5px !important;
+                font-weight: 600;
             }}
+            .btn-alternar-secao[hidden] {{ display: none !important; }}
+            .complementos.secao-recolhida .lista-complementos,
+            .acabamentos.secao-recolhida .lista-acabamentos {{
+                display: none;
+            }}
+            .titulo-secao-wrap {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+            .resumo-secao-recolhida {{ color: var(--green-dark); font-size: 12px; font-weight: 700; }}
+            .resumo-secao-recolhida[hidden] {{ display: none; }}
 
             /* Destaque visual no Subtotal para leitura rápida */
             .complemento-subtotal, .acabamento-subtotal {{
@@ -1859,7 +1917,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             }}
 
             /* Garante que nenhum campo estoure o limite da grade */
-            .complemento-linha > div, .acabamento-linha > div,
+            .sub-corpo > div,
             .complemento-linha select, .acabamento-linha select,
             .complemento-linha input, .acabamento-linha input {{
                 min-width: 0;
@@ -1876,7 +1934,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .acabamento-extra {{ grid-column: 1 / -1; }}
             .acabamento-extra button {{ min-height: 32px; font-size: 12px; }}
             .acabamento-linha.acabamento-aux {{ margin-left: 24px; background: #fff8eb; border: 1px solid #e8c98f; border-left: 4px solid #b77936; }}
-            .aux-titulo {{ grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: #8a5a1f; }}
+            .aux-titulo {{ padding: 6px 12px 0; background: #fff1d4; font-size: 11.5px; font-weight: 700; color: #8a5a1f; }}
             .item-calculo {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid #e7ece9; color: #53645c; font-size: 12.5px; }}
             .total-orcamento {{ padding: 14px 18px; border: 1px solid #cbded3; border-radius: 8px; background: #edf4ef; text-align: right; font-size: 18px; font-weight: 700; }}
             .total-orcamento strong {{ color: var(--green); }}
@@ -1948,10 +2006,10 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             @media (max-width: 900px) {{
                 .grid-peca-principal, .grid-peca-medidas {{ grid-template-columns: 1fr; }}
                 .campo-select-busca {{ grid-template-columns: 1fr; }}
-                .complemento-linha, .acabamento-linha {{ grid-template-columns: 1fr 1fr; }}
+                .sub-corpo, .complemento-linha.com-largura .sub-corpo, .acabamento-linha.com-largura .sub-corpo {{ grid-template-columns: 1fr 1fr; }}
             }}
             @media (max-width: 700px) {{
-                .acabamento-linha, .complemento-linha, .pagamento-grid {{ grid-template-columns: 1fr 1fr; }}
+                .sub-corpo, .pagamento-grid {{ grid-template-columns: 1fr 1fr; }}
                 .acabamento-linha button, .complemento-linha button {{ width: 100%; }}
                 .item-cabecalho {{ flex-direction: column; align-items: stretch; }}
                 .item-cabecalho-acoes {{ justify-content: flex-end; }}
@@ -1990,12 +2048,12 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         <h3>2. Peças e serviços</h3>
                         <div class="itens-topo-acoes">
                             <div class="alternar-visualizacao" role="group" aria-label="Modo de visualização">
-                                <button type="button" class="ativo" id="modo-lista">Lista</button>
-                                <button type="button" id="modo-ambiente">Por ambiente</button>
+                                <button type="button" class="ativo" id="modo-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Lista</span></button>
+                                <button type="button" id="modo-ambiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg><span>Por ambiente</span></button>
                             </div>
-                            <button type="button" class="btn-discreto" id="recolher-todos">Recolher todas</button>
-                            <button type="button" class="btn-discreto" id="expandir-todos">Expandir todas</button>
-                            <button type="button" class="btn-discreto" id="ir-pagamento">Ir para pagamento ↓</button>
+                            <button type="button" class="btn-discreto btn-icone" id="recolher-todos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg><span>Recolher todas</span></button>
+                            <button type="button" class="btn-discreto btn-icone" id="expandir-todos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Expandir todas</span></button>
+                            <button type="button" class="btn-discreto btn-icone" id="ir-pagamento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><span>Ir para pagamento</span></button>
                         </div>
                     </div>
                     <div class="busca-pecas-wrap">
@@ -2010,7 +2068,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     <section class="secao-orcamento" id="secao-pagamento">
                     <div class="pagamento-topo">
                         <h3>3. Pagamento</h3>
-                        <button type="button" class="btn-discreto" id="voltar-topo">Voltar ao topo ↑</button>
+                        <button type="button" class="btn-discreto btn-icone" id="voltar-topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg><span>Voltar ao topo</span></button>
                     </div>
                     <div class="pagamento-grid">
                         <div><label>Forma de pagamento</label><select name="forma_pagamento_id" required>{formas_opcoes}</select></div>
@@ -2108,14 +2166,22 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     </div>
                     <div class="complementos">
                         <div class="acabamento-cabecalho">
-                            <h4 class="titulo-complementos">Adicionais da peça (Saia, Frontão, Cuba, etc.)</h4>
+                            <div class="titulo-secao-wrap">
+                                <h4 class="titulo-complementos">Adicionais da peça (Saia, Frontão, Cuba, etc.)</h4>
+                                <span class="resumo-secao-recolhida resumo-secao-comp" hidden></span>
+                            </div>
+                            <button type="button" class="btn-discreto btn-alternar-secao alternar-secao-comp" hidden>Recolher</button>
                         </div>
                         <div class="lista-complementos"></div>
                         <div class="btn-add-final-lista"><button type="button" class="secondary adicionar-complemento">+ Adicionar adicional</button></div>
                     </div>
                     <div class="acabamentos">
                         <div class="acabamento-cabecalho">
-                            <h4 class="titulo-acabamentos">Acabamentos e serviços adicionais</h4>
+                            <div class="titulo-secao-wrap">
+                                <h4 class="titulo-acabamentos">Acabamentos e serviços adicionais</h4>
+                                <span class="resumo-secao-recolhida resumo-secao-acab" hidden></span>
+                            </div>
+                            <button type="button" class="btn-discreto btn-alternar-secao alternar-secao-acab" hidden>Recolher</button>
                         </div>
                         <div class="lista-acabamentos"></div>
                         <div class="btn-add-final-lista"><button type="button" class="secondary adicionar-acabamento">+ Adicionar acabamento</button></div>
@@ -2126,32 +2192,54 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
         </template>
         <template id="complemento-template">
             <div class="complemento-linha">
-                <div><label>Adicional cadastrado</label><div class="campo-select-busca"><input type="search" class="busca-select busca-adicional" placeholder="Pesquisar..."><select class="complemento-select">{adicionais_opcoes}</select></div></div>
-                <div class="lado-wrap">
-                    <label class="complemento-desc-label">Lados / onde aplicar</label>
-                    <select class="complemento-lado"></select>
-                    <input type="text" class="complemento-descricao" placeholder="Ex.: pia, lateral...">
+                <div class="sub-cabecalho">
+                    <div class="sub-titulo-wrap">
+                        <strong class="sub-titulo">Adicional</strong>
+                        <span class="sub-resumo"></span>
+                    </div>
+                    <div class="sub-cabecalho-acoes">
+                        <button type="button" class="btn-discreto alternar-sub">Recolher</button>
+                        <button type="button" class="warning remover-complemento" title="Remover adicional">X</button>
+                    </div>
                 </div>
-                <div class="campo-medida"><label class="complemento-medida-label">Comprimento (m)</label><input type="number" class="complemento-comprimento" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                <div class="complemento-largura-wrap campo-medida"><label class="complemento-largura-label">Largura (m)</label><input type="number" class="complemento-largura" min="0.0001" step="0.0001" value="0.10"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                <div><label>Subtotal por peça</label><input type="text" class="complemento-subtotal" value="R$ 0,00" readonly></div>
-                <button type="button" class="warning remover-complemento" title="Remover adicional">X</button>
+                <div class="sub-corpo">
+                    <div><label>Adicional cadastrado</label><div class="campo-select-busca"><input type="search" class="busca-select busca-adicional" placeholder="Pesquisar..."><select class="complemento-select">{adicionais_opcoes}</select></div></div>
+                    <div class="lado-wrap">
+                        <label class="complemento-desc-label">Lados / onde aplicar</label>
+                        <select class="complemento-lado"></select>
+                        <input type="text" class="complemento-descricao" placeholder="Ex.: pia, lateral...">
+                    </div>
+                    <div class="campo-medida"><label class="complemento-medida-label">Comprimento (m)</label><input type="number" class="complemento-comprimento" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                    <div class="complemento-largura-wrap campo-medida"><label class="complemento-largura-label">Largura (m)</label><input type="number" class="complemento-largura" min="0.0001" step="0.0001" value="0.10"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                    <div><label>Subtotal por peça</label><input type="text" class="complemento-subtotal" value="R$ 0,00" readonly></div>
+                </div>
             </div>
         </template>
         <template id="acabamento-template">
             <div class="acabamento-linha">
-                <div><label>Acabamento/serviço</label><div class="campo-select-busca"><input type="search" class="busca-select busca-acabamento" placeholder="Pesquisar..."><select class="acabamento-select" required>{acabamentos_opcoes}</select></div></div>
-                <div class="lado-wrap">
-                    <label class="acabamento-desc-label">Lados / onde aplicar</label>
-                    <select class="acabamento-lado"></select>
-                    <input type="text" class="acabamento-descricao" placeholder="Ex.: central, recorte..." required>
+                <div class="sub-cabecalho">
+                    <div class="sub-titulo-wrap">
+                        <strong class="sub-titulo">Acabamento</strong>
+                        <span class="sub-resumo"></span>
+                    </div>
+                    <div class="sub-cabecalho-acoes">
+                        <button type="button" class="btn-discreto alternar-sub">Recolher</button>
+                        <button type="button" class="warning remover-acabamento" title="Remover acabamento">X</button>
+                    </div>
                 </div>
-                <div class="campo-medida"><label class="acabamento-medida-label">Medida (m)</label><input type="number" class="acabamento-quantidade" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                <div class="acabamento-largura-wrap campo-medida" hidden><label class="acabamento-largura-label">Largura (m)</label><input type="number" class="acabamento-largura" min="0.0001" step="0.0001" value="1.00"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
-                <div><label>Subtotal por peça</label><input type="text" class="acabamento-subtotal" value="R$ 0,00" readonly></div>
-                <input type="hidden" class="acabamento-aux-flag" value="0">
-                <button type="button" class="warning remover-acabamento" title="Remover acabamento">X</button>
-                <div class="acabamento-extra" hidden><button type="button" class="secondary adicionar-sub-acabamento">+ Outro acabamento nesta peça</button></div>
+                <div class="sub-corpo">
+                    <div><label>Acabamento/serviço</label><div class="campo-select-busca"><input type="search" class="busca-select busca-acabamento" placeholder="Pesquisar..."><select class="acabamento-select" required>{acabamentos_opcoes}</select></div></div>
+                    <div class="lado-wrap">
+                        <label class="acabamento-desc-label">Lados / onde aplicar</label>
+                        <select class="acabamento-lado"></select>
+                        <input type="text" class="acabamento-descricao" placeholder="Ex.: central, recorte..." required>
+                    </div>
+                    <div class="campo-medida"><label class="acabamento-medida-label">Medida (m)</label><input type="number" class="acabamento-quantidade" min="0.0001" step="0.0001" value="1.00" required><small class="formula-lado"></small><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                    <div class="acabamento-largura-wrap campo-medida" hidden><label class="acabamento-largura-label">Largura (m)</label><input type="number" class="acabamento-largura" min="0.0001" step="0.0001" value="1.00"><small class="medida-ajuda" role="status" aria-live="polite" hidden></small></div>
+                    <div><label>Subtotal por peça</label><input type="text" class="acabamento-subtotal" value="R$ 0,00" readonly></div>
+                    <input type="hidden" class="acabamento-aux-flag" value="0">
+                    <div class="acabamento-extra" hidden><button type="button" class="secondary adicionar-sub-acabamento">+ Outro acabamento nesta peça</button></div>
+                </div>
             </div>
         </template>
         <script>
@@ -2243,6 +2331,12 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     const deveRecolher = recolher === undefined ? !item.classList.contains('recolhido') : recolher;
                     item.classList.toggle('recolhido', deveRecolher);
                     item.querySelector('.alternar-item').textContent = deveRecolher ? 'Editar' : 'Recolher';
+                }};
+                const alternarSubLinha = (linha, recolher) => {{
+                    const deveRecolher = recolher === undefined ? !linha.classList.contains('recolhido') : recolher;
+                    linha.classList.toggle('recolhido', deveRecolher);
+                    const btn = linha.querySelector('.alternar-sub');
+                    if (btn) btn.textContent = deveRecolher ? 'Editar' : 'Recolher';
                 }};
 
                 const atualizarAjudaMedida = (campo, mostrar = false, usarMetro = true) => {{
@@ -2502,6 +2596,19 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             const rotuloResumo = campoDesc.value.trim() || (opcao?.textContent || 'Acabamento').split(' - ')[0];
                             linha.dataset.quantidadeResumo = `${{rotuloResumo}}: ${{linha.dataset.quantidadeResumo}}`;
                             linha.querySelector('.acabamento-extra').hidden = opcao?.dataset.auxiliar !== '1';
+                            const subTitAcab = linha.querySelector('.sub-titulo');
+                            const subResAcab = linha.querySelector('.sub-resumo');
+                            if (subTitAcab) {{
+                                const nomeAcabCurto = (opcao?.textContent || 'Acabamento').split(' - ')[0];
+                                const idxAcabLinha = [...item.querySelectorAll('.acabamento-linha')].indexOf(linha) + 1;
+                                subTitAcab.textContent = `${{idxAcabLinha}}. ${{nomeAcabCurto}}${{linha.classList.contains('acabamento-aux') ? ' (auxiliar)' : ''}}`;
+                            }}
+                            if (subResAcab) {{
+                                const partesAcab = [];
+                                if (campoDesc.value.trim()) partesAcab.push(campoDesc.value.trim());
+                                partesAcab.push(porUnidade ? `${{formatarMedidaPrecisa(medida)}} un.` : acabamentoPorArea ? `${{formatarMedida(medida)}}×${{formatarMedida(larguraAcabamento)}} m` : `${{formatarMedida(medida)}} m`);
+                                subResAcab.innerHTML = `${{partesAcab.join(' · ')}} · <strong>${{formatarMoeda(subtotal)}}</strong>`;
+                            }}
                         }});
 
                         let somaComplementos = 0;
@@ -2610,12 +2717,47 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             }} else {{
                                 resumoComplementos.push(`${{nomeC}}: ${{formatarMedida(areaC * quantidadePecas)}} m²`);
                             }}
+                            const subTitComp = linha.querySelector('.sub-titulo');
+                            const subResComp = linha.querySelector('.sub-resumo');
+                            if (subTitComp) {{
+                                const idxCompLinha = [...item.querySelectorAll('.complemento-linha')].indexOf(linha) + 1;
+                                subTitComp.textContent = `${{idxCompLinha}}. ${{nomeBase || descTexto || 'Adicional personalizado'}}`;
+                            }}
+                            if (subResComp) {{
+                                const partesComp = [];
+                                if (nomeBase && descTexto) partesComp.push(descTexto);
+                                partesComp.push(porUnidade ? `${{formatarMedidaPrecisa(medida)}} un.` : porArea ? `${{formatarMedida(medida)}}×${{formatarMedida(largC)}} m` : `${{formatarMedida(medida)}} m`);
+                                subResComp.innerHTML = `${{partesComp.join(' · ')}} · <strong>${{formatarMoeda(subC)}}</strong>`;
+                            }}
                         }});
 
                         const qtdComp = item.querySelectorAll('.complemento-linha').length;
                         const qtdAcab = item.querySelectorAll('.acabamento-linha').length;
                         item.querySelector('.titulo-complementos').textContent = qtdComp ? `Adicionais da peça (${{qtdComp}})` : 'Adicionais da peça (Saia, Frontão, Cuba, etc.)';
                         item.querySelector('.titulo-acabamentos').textContent = qtdAcab ? `Acabamentos e serviços adicionais (${{qtdAcab}})` : 'Acabamentos e serviços adicionais';
+                        const btnSecComp = item.querySelector('.alternar-secao-comp');
+                        const resSecComp = item.querySelector('.resumo-secao-comp');
+                        const secCompEl = item.querySelector('.complementos');
+                        if (btnSecComp) {{
+                            btnSecComp.hidden = qtdComp === 0;
+                            btnSecComp.textContent = secCompEl?.classList.contains('secao-recolhida') ? 'Expandir' : 'Recolher';
+                        }}
+                        if (resSecComp) {{
+                            resSecComp.hidden = !(qtdComp > 0 && secCompEl?.classList.contains('secao-recolhida'));
+                            resSecComp.textContent = `· ${{formatarMoeda(somaComplementos)}}/pç`;
+                        }}
+                        const btnSecAcab = item.querySelector('.alternar-secao-acab');
+                        const resSecAcab = item.querySelector('.resumo-secao-acab');
+                        const secAcabEl = item.querySelector('.acabamentos');
+                        const somaAcabSec = [...item.querySelectorAll('.acabamento-linha')].reduce((s, l) => s + Number(l.dataset.subtotal || 0), 0);
+                        if (btnSecAcab) {{
+                            btnSecAcab.hidden = qtdAcab === 0;
+                            btnSecAcab.textContent = secAcabEl?.classList.contains('secao-recolhida') ? 'Expandir' : 'Recolher';
+                        }}
+                        if (resSecAcab) {{
+                            resSecAcab.hidden = !(qtdAcab > 0 && secAcabEl?.classList.contains('secao-recolhida'));
+                            resSecAcab.textContent = `· ${{formatarMoeda(somaAcabSec)}}/pç`;
+                        }}
                         const btnAdic = item.querySelector('.adicionar-complemento');
                         if (btnAdic) btnAdic.textContent = qtdComp ? `+ Adicionar adicional (${{qtdComp + 1}}º)` : '+ Adicionar adicional';
                         const btnAcab = item.querySelector('.adicionar-acabamento');
@@ -2759,6 +2901,8 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         conectarAjudaMedida(comp.querySelector('.complemento-comprimento'), () => comp.querySelector('.complemento-select').selectedOptions[0]?.dataset.unidade !== 'unidade');
                         conectarAjudaMedida(comp.querySelector('.complemento-largura'));
                         ligarBusca(comp.querySelector('.busca-adicional'), comp.querySelector('.complemento-select'));
+                        comp.querySelector('.alternar-sub')?.addEventListener('click', e => {{ e.stopPropagation(); alternarSubLinha(comp); }});
+                        comp.querySelector('.sub-cabecalho')?.addEventListener('click', e => {{ if (e.target.closest('button')) return; alternarSubLinha(comp); }});
                         comp.querySelector('.remover-complemento').addEventListener('click', () => {{
                             const listaComp = item.querySelector('.lista-complementos');
                             const idxComp = [...listaComp.querySelectorAll('.complemento-linha')].indexOf(comp);
@@ -2800,7 +2944,18 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         atualizar();
                         return comp;
                     }};
-                    item.querySelector('.adicionar-complemento').addEventListener('click', () => criarComplemento(null));
+                    item.querySelector('.alternar-secao-comp')?.addEventListener('click', () => {{
+                        item.querySelector('.complementos')?.classList.toggle('secao-recolhida');
+                        atualizar();
+                    }});
+                    item.querySelector('.alternar-secao-acab')?.addEventListener('click', () => {{
+                        item.querySelector('.acabamentos')?.classList.toggle('secao-recolhida');
+                        atualizar();
+                    }});
+                    item.querySelector('.adicionar-complemento').addEventListener('click', () => {{
+                        item.querySelector('.complementos')?.classList.remove('secao-recolhida');
+                        criarComplemento(null);
+                    }});
 
                     const criarAcabamento = (origem, dadosAcabamento = null) => {{
                         const acabamento = modeloAcabamento.content.cloneNode(true).querySelector('.acabamento-linha');
@@ -2832,6 +2987,8 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             }});
                         }});
                         ligarBusca(acabamento.querySelector('.busca-acabamento'), acabamento.querySelector('.acabamento-select'));
+                        acabamento.querySelector('.alternar-sub')?.addEventListener('click', e => {{ e.stopPropagation(); alternarSubLinha(acabamento); }});
+                        acabamento.querySelector('.sub-cabecalho')?.addEventListener('click', e => {{ if (e.target.closest('button')) return; alternarSubLinha(acabamento); }});
                         acabamento.querySelector('.adicionar-sub-acabamento').addEventListener('click', () => criarAcabamento(acabamento));
                         acabamento.addEventListener('input', atualizar);
                         acabamento.addEventListener('change', atualizar);
@@ -2871,7 +3028,10 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         atualizar();
                         return acabamento;
                     }};
-                    item.querySelector('.adicionar-acabamento').addEventListener('click', () => criarAcabamento(null));
+                    item.querySelector('.adicionar-acabamento').addEventListener('click', () => {{
+                        item.querySelector('.acabamentos')?.classList.remove('secao-recolhida');
+                        criarAcabamento(null);
+                    }});
                     conectarAjudaMedida(item.querySelector('[name="item_comprimento"]'));
                     conectarAjudaMedida(item.querySelector('[name="item_largura"]'));
                     item.addEventListener('input', atualizar);
@@ -3053,6 +3213,9 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 formulario.addEventListener('invalid', evento => {{
                     const item = evento.target.closest('.item-orcamento');
                     if (item && item.classList.contains('recolhido')) alternarRecolhido(item, false);
+                    const subLinha = evento.target.closest('.complemento-linha, .acabamento-linha');
+                    if (subLinha && subLinha.classList.contains('recolhido')) alternarSubLinha(subLinha, false);
+                    evento.target.closest('.complementos, .acabamentos')?.classList.remove('secao-recolhida');
                 }}, true);
 
                 ligarBusca(document.getElementById('busca-cliente'), document.querySelector('[name="cliente_id"]'));
@@ -3413,6 +3576,11 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             }}
                             fecharValidacao();
                             alternarRecolhido(p.item, false);
+                            if (p.el) {{
+                                const subLinha = p.el.closest?.('.complemento-linha, .acabamento-linha');
+                                if (subLinha) alternarSubLinha(subLinha, false);
+                                p.el.closest?.('.complementos, .acabamentos')?.classList.remove('secao-recolhida');
+                            }}
                             p.item.classList.add('destaque-revisao');
                             p.item.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
                             setTimeout(() => p.item.classList.remove('destaque-revisao'), 2400);
