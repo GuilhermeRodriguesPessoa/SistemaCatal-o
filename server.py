@@ -1110,14 +1110,28 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
             .action-backdrop {{ display:none; position:fixed; inset:0; z-index:90; background:#18231e88; backdrop-filter:blur(2px); }}
             .action-backdrop.visible {{ display:block; }}
             details > .acoes-menu {{ display:none !important; }}
-            details[open] > .acoes-menu {{ display:block !important; position:fixed !important; z-index:91 !important; top:50% !important; left:50% !important; right:auto !important; transform:translate(-50%,-50%) !important; width:min(540px,calc(100vw - 28px)) !important; max-height:84vh !important; overflow:auto !important; padding:0 18px 18px !important; border:1px solid #d4ded9; border-radius:12px; background:#fff; box-shadow:0 24px 70px #10201955; }}
-            .action-menu-head {{ position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 -18px 14px; padding:15px 18px; border-bottom:1px solid var(--line); background:#fff; }}
+            details[open] > .acoes-menu {{ display:block !important; position:fixed !important; z-index:91 !important; top:50% !important; left:50% !important; right:auto !important; transform:translate(-50%,-50%) !important; width:min(540px,calc(100vw - 28px)) !important; max-height:86vh !important; overflow:auto !important; padding:0 18px 18px !important; border:1px solid #d4ded9; border-radius:14px; background:#fff; box-shadow:0 24px 70px #10201955; text-align:left !important; }}
+            details[open] > .acoes-menu.modal-amplo {{ width:min(660px,calc(100vw - 24px)) !important; }}
+            .acoes-menu label, .acoes-menu h3, .acoes-menu h4, .acoes-menu p, .acoes-menu small, .acoes-menu input, .acoes-menu select, .acoes-menu textarea {{ text-align:left; }}
+            .action-menu-head {{ position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 -18px 14px; padding:15px 18px; border-bottom:1px solid var(--line); background:#fff; text-align:left; }}
             .action-menu-head strong {{ overflow-wrap:anywhere; color:var(--ink); font-size:15px; font-weight:700; }}
             .action-menu-close {{ flex:none; width:34px; min-height:34px; padding:0; border-radius:8px; background:#edf2ef; color:var(--ink); font-size:21px; line-height:1; }}
             .action-menu-close:hover {{ background:#dfe9e3; color:var(--ink); box-shadow:none; }}
             .action-menu-head + form {{ margin-top:0; }}
             .acoes-menu form {{ margin-bottom:12px; }}
             .acoes-menu form:last-child {{ margin-bottom:0; }}
+            .btn-wa, .btn-copiar-msg {{
+                display:inline-flex; align-items:center; gap:5px; min-height:30px; width:auto;
+                padding:4px 10px; border-radius:7px; font-size:11.5px; font-weight:650;
+                text-decoration:none; white-space:nowrap; cursor:pointer;
+                transition:background .15s ease, border-color .15s ease, box-shadow .15s ease;
+            }}
+            .btn-wa {{ border:1px solid #b8dfca; background:#e7f6ee; color:#1c623d; }}
+            .btn-wa:hover {{ background:#d5eedf; border-color:#8cc8a7; text-decoration:none; }}
+            .btn-copiar-msg {{ border:1px solid #d4dfd9; background:#fff; color:#3f534b; }}
+            .btn-copiar-msg:hover {{ background:#eef4f1; border-color:#b2c8bc; box-shadow:none; }}
+            .btn-copiar-msg.copiado {{ border-color:#8cc8a7; background:#e7f6ee; color:#1c623d; }}
+            .btn-wa svg, .btn-copiar-msg svg {{ width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
 
             /* Botões harmoniosos substituindo >Ações / >Alterar / >Orçamentos */
             details > summary.btn-acao-tabela,
@@ -1298,6 +1312,29 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
                 }});
                 fundo.addEventListener('click', fecharTudo);
                 document.addEventListener('keydown', evento => {{ if (evento.key === 'Escape') fecharTudo(); }});
+                document.addEventListener('click', async evento => {{
+                    const btnCopy = evento.target.closest?.('.btn-copiar-msg');
+                    if (!btnCopy) return;
+                    const msg = btnCopy.dataset.msg || '';
+                    const span = btnCopy.querySelector('span');
+                    const original = span ? span.textContent : '';
+                    try {{
+                        await navigator.clipboard.writeText(msg);
+                    }} catch {{
+                        const ta = document.createElement('textarea');
+                        ta.value = msg;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                    }}
+                    btnCopy.classList.add('copiado');
+                    if (span) span.textContent = 'Copiado!';
+                    setTimeout(() => {{
+                        btnCopy.classList.remove('copiado');
+                        if (span) span.textContent = original;
+                    }}, 1800);
+                }});
             }})();
             (() => {{
                 const normalizar = texto => texto.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -1334,55 +1371,243 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
     </html>
     """
 
+def formatar_data_br(valor):
+    txt = str(valor or '').strip()
+    if not txt:
+        return '-'
+    try:
+        return datetime.strptime(txt[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        return txt
+
+def formatar_data_hora_br(valor):
+    txt = str(valor or '').strip()
+    if len(txt) >= 10:
+        try:
+            d = datetime.strptime(txt[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+            resto = txt[10:].replace('T', ' ').strip()
+            return f"{d} {resto[:5]}" if resto else d
+        except ValueError:
+            return txt
+    return txt or '-'
+
+def link_whatsapp_cliente(telefone, mensagem=''):
+    digitos = ''.join(ch for ch in str(telefone or '') if ch.isdigit())
+    if len(digitos) in (10, 11):
+        digitos = '55' + digitos
+    elif not (len(digitos) in (12, 13) and digitos.startswith('55')):
+        return ''
+    if mensagem:
+        return f"https://wa.me/{digitos}?text={quote(mensagem)}"
+    return f"https://wa.me/{digitos}"
+
 def orcamentos_do_cliente_html(cliente):
     lista = [o for o in banco_orcamentos if o.get('cliente_id') == cliente['id'] and o.get('ativo', True)]
+    lista_ord = sorted(lista, key=lambda o: o.get('data', ''), reverse=True)
+    status_aprov = ('Aprovado', 'Em produção', 'Concluído', 'Vendido')
+    total_orcado = sum(float(o.get('valor_total', 0) or 0) for o in lista_ord)
+    aprovados = [o for o in lista_ord if o.get('status') in status_aprov]
+    saldo_aberto = sum(max(0.0, float(o.get('valor_total', 0) or 0) - recebido_orcamento(o.get('numero'))) for o in aprovados)
     itens = ''.join(
-        f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #edf2ef;'><span><a class='link' href='/emitir_orcamento?id={escape(o['numero'])}' target='_blank'>{escape(o['numero'])}</a> · <strong style='font-variant-numeric:tabular-nums'>{moeda(o.get('valor_total', 0))}</strong></span><span class='status'>{escape(o.get('status', 'Em análise'))}</span></div>"
-        for o in sorted(lista, key=lambda o: o.get('data', ''), reverse=True)
-    ) or "<div class='muted' style='padding:6px 0;'>Nenhum orçamento.</div>"
-    return f"<details data-titulo='{escape(cliente['nome'])}'><summary class='btn-acao-tabela variante-orcamentos'>Orçamentos ({len(lista)})</summary><div class='acoes-menu'>{itens}<p style='margin:14px 0 0;'><a class='link' href='/orcamentos?cliente={escape(cliente['id'])}'>+ Novo orçamento para este cliente</a></p></div></details>"
+        f"<div class='cli-orc-row'>"
+        f"<div class='cli-orc-esq'>"
+        f"<strong>{escape(o['numero'])}</strong>"
+        f"<small>{escape(formatar_data_br(o.get('data', '')))} · <span class='status'>{escape('Aprovado / Em produção' if o.get('status') == 'Em produção' else o.get('status', 'Em análise'))}</span></small>"
+        f"</div>"
+        f"<div class='cli-orc-dir'>"
+        f"<strong class='cli-orc-val'>{moeda(o.get('valor_total', 0))}</strong>"
+        f"<div class='cli-orc-links'>"
+        f"<a class='btn-pdf-link' href='/emitir_orcamento?id={escape(o['numero'])}' target='_blank'>PDF</a>"
+        f"<a class='cli-orc-edit' href='/orcamentos?editar={escape(o['numero'])}'>Revisar</a>"
+        f"</div>"
+        f"</div>"
+        f"</div>"
+        for o in lista_ord
+    ) or "<div class='muted' style='padding:10px 0;'>Nenhum orçamento registrado para este cliente.</div>"
+    resumo_html = (
+        f"<div class='cli-orc-resumo'>"
+        f"<div><span>Orçamentos</span><strong>{len(lista_ord)} ({moeda(total_orcado)})</strong></div>"
+        f"<div><span>Aprovados</span><strong style='color:var(--green-dark)'>{len(aprovados)}</strong></div>"
+        f"<div><span>Em aberto</span><strong style='color:{'#bd5d32' if saldo_aberto > 0 else '#5d6e67'}'>{moeda(saldo_aberto)}</strong></div>"
+        f"</div>"
+    ) if lista_ord else ""
+    return (
+        f"<details data-titulo='{escape(cliente['nome'])}'>"
+        f"<summary class='btn-acao-tabela variante-orcamentos'>Orçamentos ({len(lista_ord)})</summary>"
+        f"<div class='acoes-menu modal-amplo'>"
+        f"{resumo_html}"
+        f"<div class='cli-orc-lista'>{itens}</div>"
+        f"<p style='margin:14px 0 0;'><a class='cli-btn-novo-orc' href='/orcamentos?cliente={escape(cliente['id'])}'>+ Novo orçamento para este cliente</a></p>"
+        f"</div></details>"
+    )
 
 def renderizar_clientes(usuario=None, busca=''):
-    linhas = "".join(
-        f"<tr><td><strong>{escape(cliente['nome'])}</strong></td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td><td>{orcamentos_do_cliente_html(cliente)}</td><td><details><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_cliente'><input type='hidden' name='id' value='{escape(cliente['id'])}'><label>Nome</label><input name='nome' value='{escape(cliente['nome'])}' required><label>Telefone</label><input name='telefone' value='{escape(cliente.get('telefone', ''))}'><label>Endereço</label><input name='endereco' value='{escape(cliente.get('endereco', cliente.get('cidade', '')))}'><label>Observações</label><input name='observacoes' value='{escape(cliente.get('observacoes', ''))}'><button type='submit'>Salvar alterações</button></form><form method='POST' action='/excluir_cliente' onsubmit='return confirm(\"Excluir este cliente?\")'><input type='hidden' name='id' value='{escape(cliente['id'])}'><button class='warning' type='submit'>Excluir cliente</button></form></div></details></td></tr>"
-        for cliente in banco_clientes if cliente.get('ativo', True) and busca.casefold() in cliente.get('nome', '').casefold()
-    ) or '<tr><td colspan="6" class="muted">Nenhum cliente cadastrado.</td></tr>'
+    clientes_ativos = [c for c in banco_clientes if c.get('ativo', True)]
+    busca_norm = busca.casefold().strip()
+    clientes_filtrados = [
+        c for c in clientes_ativos
+        if not busca_norm or busca_norm in f"{c.get('nome', '')} {c.get('telefone', '')} {c.get('endereco', c.get('cidade', ''))} {c.get('observacoes', '')}".casefold()
+    ]
+    clientes_filtrados.sort(key=lambda c: str(c.get('nome', '')).casefold())
+    contagem_orc_cliente = {}
+    for orc in banco_orcamentos:
+        if orc.get('ativo', True) and orc.get('cliente_id'):
+            contagem_orc_cliente[orc['cliente_id']] = contagem_orc_cliente.get(orc['cliente_id'], 0) + 1
+
+    icone_wa = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg>"
+
+    def _celula_telefone(cliente):
+        tel = str(cliente.get('telefone', '') or '').strip()
+        obs = str(cliente.get('observacoes', '') or '').strip()
+        if tel:
+            wa_url = link_whatsapp_cliente(tel, f"Olá, {cliente.get('nome', '')}! Tudo bem?")
+            wa_btn = f"<a class='btn-wa-mini' href='{wa_url}' target='_blank' rel='noopener' title='Abrir WhatsApp'>{icone_wa}</a>" if wa_url else ""
+            return f"<div class='cli-tel-wrap'><span class='cli-tel-txt'>{escape(tel)}</span>{wa_btn}</div>"
+        digitos_obs = ''.join(ch for ch in obs if ch.isdigit())
+        if len(digitos_obs) >= 10:
+            return "<span class='cli-sem-tel aviso' title='Parece haver um telefone nas observações'>Tel. nas obs.?</span>"
+        return "<span class='cli-sem-tel'>Sem telefone</span>"
+
+    linhas_lista = []
+    for cliente in clientes_filtrados:
+        qtd_orc = contagem_orc_cliente.get(cliente['id'], 0)
+        endereco = str(cliente.get('endereco', cliente.get('cidade', '')) or '').strip() or '-'
+        obs = str(cliente.get('observacoes', '') or '').strip() or '-'
+        linhas_lista.append(
+            f"<tr data-nome='{escape(cliente.get('nome', ''))}' data-orc='{qtd_orc}'>"
+            f"<td><strong>{escape(cliente['nome'])}</strong></td>"
+            f"<td>{_celula_telefone(cliente)}</td>"
+            f"<td>{escape(endereco)}</td>"
+            f"<td class='cli-obs'>{escape(obs)}</td>"
+            f"<td style='white-space:nowrap;'>{orcamentos_do_cliente_html(cliente)}</td>"
+            f"<td style='width:108px;text-align:right;'><details data-titulo='{escape(cliente['nome'])}'><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_cliente'><input type='hidden' name='id' value='{escape(cliente['id'])}'><label>Nome</label><input name='nome' value='{escape(cliente['nome'])}' required><label>Telefone (WhatsApp)</label><input name='telefone' value='{escape(cliente.get('telefone', ''))}' placeholder='(00) 00000-0000'><label>Endereço</label><input name='endereco' value='{escape(cliente.get('endereco', cliente.get('cidade', '')))}'><label>Observações</label><input name='observacoes' value='{escape(cliente.get('observacoes', ''))}'><button type='submit'>Salvar alterações</button></form><form method='POST' action='/excluir_cliente' onsubmit='return confirm(\"Excluir este cliente?\")'><input type='hidden' name='id' value='{escape(cliente['id'])}'><button class='warning' type='submit'>Excluir cliente</button></form></div></details></td>"
+            f"</tr>"
+        )
+    linhas = ''.join(linhas_lista) or '<tr><td colspan="6" class="muted">Nenhum cliente cadastrado.</td></tr>'
 
     if not pode_acessar(usuario, '/clientes', escrever=True):
         linhas_leitura = ''.join(
-            f"<tr><td><strong>{escape(cliente.get('nome', ''))}</strong></td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td></tr>"
-            for cliente in banco_clientes if cliente.get('ativo', True) and busca.casefold() in cliente.get('nome', '').casefold()
+            f"<tr><td><strong>{escape(cliente.get('nome', ''))}</strong></td><td>{_celula_telefone(cliente)}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')) or '-')}</td><td>{escape(cliente.get('observacoes', '-') or '-')}</td></tr>"
+            for cliente in clientes_filtrados
         ) or '<tr><td colspan="4" class="muted">Nenhum cliente cadastrado.</td></tr>'
-        return pagina_base('/clientes', f"<h2>Clientes</h2><div class='busca-cadastro'><input type='search' data-filtro-local='#lista-clientes' value='{escape(busca)}' placeholder='Buscar por nome, telefone ou endereço'></div><div class='panel'><table id='lista-clientes'><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th></tr>{linhas_leitura}</table></div>", usuario)
+        return pagina_base('/clientes', f"<h2>Clientes</h2><div class='busca-cadastro'><input type='search' data-filtro-local='#lista-clientes' value='{escape(busca)}' placeholder='Buscar por nome, telefone ou endereço'></div><div class='panel'><table id='lista-clientes'><thead><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th></tr></thead><tbody>{linhas_leitura}</tbody></table></div>", usuario)
 
+    abrir_novo_cli = len(clientes_ativos) == 0
     return pagina_base(
         "/clientes",
         f"""
-        <h2>Cadastro de clientes</h2>
-        <div class="busca-cadastro"><input type="search" data-filtro-local="#lista-clientes" value="{escape(busca)}" placeholder="Buscar por nome, telefone ou endereço"></div>
-        <div class="grid">
-            <div class="panel">
-                <h3>Novo cliente</h3>
-                <form method="POST" action="/salvar_cliente">
-                    <div class="linha">
-                        <div><label>Nome</label><input type="text" name="nome" required></div>
-                        <div><label>Telefone</label><input type="text" name="telefone"></div>
-                    </div>
-                    <div class="linha">
-                        <div><label>Endereço</label><input type="text" name="endereco"></div>
-                        <div><label>Observações</label><input type="text" name="observacoes"></div>
-                    </div>
-                    <button type="submit">Salvar cliente</button>
-                </form>
+        <style>
+            .cli-topo {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; }}
+            .cli-topo h2 {{ margin:0; }}
+            .cli-topo small {{ display:block; margin-top:3px; color:var(--muted); font-size:13px; }}
+            .btn-novo-cli {{ width:auto; display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:650; }}
+            .btn-novo-cli svg {{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }}
+            .cli-novo-panel {{ margin-bottom:16px; padding:20px; border:1px solid #cfe0d7; border-top:3px solid var(--green); border-radius:12px; background:#fff; box-shadow:0 6px 20px #1d342810; }}
+            .cli-novo-panel[hidden] {{ display:none !important; }}
+            .cli-novo-head {{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }}
+            .cli-novo-head h3 {{ margin:0; }}
+            .btn-fechar-cli {{ width:auto; min-height:32px; padding:4px 12px; border:1px solid #d5e0da; border-radius:8px; background:#f6f9f7; color:#4b5d55; font-size:12.5px; font-weight:600; }}
+            .btn-fechar-cli:hover {{ background:#e8efeb; color:var(--ink); box-shadow:none; }}
+
+            .cli-filtros {{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px; }}
+            .cli-filtros input[type="search"] {{ flex:1 1 280px; max-width:460px; min-height:38px; }}
+            .cli-filtros select {{ width:auto; min-height:38px; font-size:13px; }}
+            .cli-filtros [data-resultado-filtro] {{ margin-left:auto; font-size:12.5px; color:var(--muted); }}
+
+            .cli-tel-wrap {{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }}
+            .cli-tel-txt {{ font-variant-numeric:tabular-nums; font-size:12.5px; }}
+            .btn-wa-mini {{ display:inline-grid; place-items:center; width:26px; height:26px; border:1px solid #b8dfca; border-radius:7px; background:#e7f6ee; color:#1c623d; text-decoration:none; transition:background .15s ease; }}
+            .btn-wa-mini:hover {{ background:#d5eedf; }}
+            .btn-wa-mini svg {{ width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+            .cli-sem-tel {{ display:inline-block; padding:2px 7px; border-radius:6px; background:#f3f5f4; color:#77857f; font-size:11px; font-weight:600; white-space:nowrap; }}
+            .cli-sem-tel.aviso {{ background:#fff2dc; color:#915c15; border:1px solid #ebd0a0; }}
+            .cli-obs {{ max-width:220px; color:#55665f; font-size:12.5px; }}
+
+            .cli-orc-resumo {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:12px; }}
+            .cli-orc-resumo > div {{ padding:10px 12px; border:1px solid #e1e8e4; border-radius:9px; background:#f7faf8; display:grid; gap:2px; }}
+            .cli-orc-resumo span {{ font-size:11px; color:var(--muted); font-weight:600; }}
+            .cli-orc-resumo strong {{ font-size:13.5px; font-variant-numeric:tabular-nums; }}
+            .cli-orc-lista {{ display:grid; gap:8px; max-height:360px; overflow-y:auto; padding-right:2px; }}
+            .cli-orc-row {{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid #e5ece8; border-radius:9px; background:#fff; }}
+            .cli-orc-esq {{ display:grid; gap:4px; min-width:0; }}
+            .cli-orc-esq strong {{ font-family:var(--font-mono); font-size:12.5px; }}
+            .cli-orc-esq small {{ color:#697a73; font-size:11.5px; }}
+            .cli-orc-dir {{ display:grid; justify-items:end; gap:5px; }}
+            .cli-orc-val {{ font-variant-numeric:tabular-nums; color:var(--ink); font-size:13.5px; }}
+            .cli-orc-links {{ display:inline-flex; align-items:center; gap:6px; }}
+            .cli-orc-edit {{ display:inline-flex; align-items:center; min-height:30px; padding:4px 10px; border:1px solid #d2ddd7; border-radius:7px; background:#fff; color:#2b473e; font-size:11.5px; font-weight:650; text-decoration:none; }}
+            .cli-orc-edit:hover {{ background:#edf5f1; border-color:#a8c4b6; }}
+            .cli-btn-novo-orc {{ display:inline-flex; align-items:center; justify-content:center; width:100%; min-height:40px; border-radius:9px; background:var(--green); color:#fff; font-size:13.5px; font-weight:650; text-decoration:none; }}
+            .cli-btn-novo-orc:hover {{ background:var(--green-dark); text-decoration:none; }}
+        </style>
+        <div class='cli-topo'>
+            <div>
+                <h2>Cadastro de clientes</h2>
+                <small>{len(clientes_ativos)} cliente(s) ativo(s)</small>
             </div>
-            <div class="panel">
-                <h3>Lista de clientes</h3>
-                <table id="lista-clientes">
-                    <thead><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th><th>Orçamentos</th><th>Ações</th></tr></thead>
-                    <tbody>{linhas}</tbody>
-                </table>
-            </div>
+            <button type='button' class='btn-novo-cli' id='btn-toggle-novo-cli' aria-expanded='{'true' if abrir_novo_cli else 'false'}'>
+                <svg viewBox='0 0 24 24' aria-hidden='true'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>
+                <span>Novo cliente</span>
+            </button>
         </div>
+
+        <div class='cli-novo-panel' id='painel-novo-cli' {'hidden' if not abrir_novo_cli else ''}>
+            <div class='cli-novo-head'>
+                <h3>Novo cliente</h3>
+                <button type='button' class='btn-fechar-cli' id='btn-fechar-novo-cli'>Fechar</button>
+            </div>
+            <form method="POST" action="/salvar_cliente">
+                <div class="linha">
+                    <div><label>Nome</label><input type="text" name="nome" required></div>
+                    <div><label>Telefone (WhatsApp)</label><input type="text" name="telefone" placeholder="(00) 00000-0000"></div>
+                    <div><label>Endereço</label><input type="text" name="endereco"></div>
+                    <div><label>Observações</label><input type="text" name="observacoes"></div>
+                </div>
+                <div><button type="submit" style="width:auto;padding:0 24px;">Salvar cliente</button></div>
+            </form>
+        </div>
+
+        <div class="panel">
+            <div class="cli-filtros">
+                <input type="search" data-filtro-local="#lista-clientes" value="{escape(busca)}" placeholder="Buscar por nome, telefone, endereço ou observações...">
+                <select id="ordem-clientes" aria-label="Ordenar clientes">
+                    <option value="nome">Ordenar: Nome A–Z</option>
+                    <option value="orc-desc">Ordenar: Mais orçamentos</option>
+                </select>
+            </div>
+            <table id="lista-clientes">
+                <thead><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th><th>Orçamentos</th><th style="width:108px;text-align:right;">Ações</th></tr></thead>
+                <tbody>{linhas}</tbody>
+            </table>
+        </div>
+        <script>
+            (() => {{
+                const painel = document.getElementById('painel-novo-cli');
+                const btnAbrir = document.getElementById('btn-toggle-novo-cli');
+                const btnFechar = document.getElementById('btn-fechar-novo-cli');
+                const definir = abrir => {{
+                    if (!painel) return;
+                    painel.hidden = !abrir;
+                    btnAbrir?.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+                    if (abrir) painel.querySelector('input[name="nome"]')?.focus();
+                }};
+                btnAbrir?.addEventListener('click', () => definir(painel.hidden));
+                btnFechar?.addEventListener('click', () => definir(false));
+
+                const selOrdem = document.getElementById('ordem-clientes');
+                const tbody = document.querySelector('#lista-clientes tbody');
+                selOrdem?.addEventListener('change', () => {{
+                    if (!tbody) return;
+                    const linhas = [...tbody.querySelectorAll('tr[data-nome]')];
+                    if (selOrdem.value === 'orc-desc') {{
+                        linhas.sort((a, b) => (Number(b.dataset.orc) || 0) - (Number(a.dataset.orc) || 0) || a.dataset.nome.localeCompare(b.dataset.nome, 'pt-BR'));
+                    }} else {{
+                        linhas.sort((a, b) => a.dataset.nome.localeCompare(b.dataset.nome, 'pt-BR'));
+                    }}
+                    linhas.forEach(tr => tbody.appendChild(tr));
+                }});
+            }})();
+        </script>
         """,
         usuario,
     )
@@ -1951,46 +2176,121 @@ def renderizar_historico(usuario=None, ordem='recentes'):
         f"<option value='{escape(forma['id'])}'>{escape(forma['nome'])}</option>"
         for forma in banco_formas_pagamento if forma.get('ativo', True)
     ) or '<option value="">Cadastre uma forma de pagamento</option>'
+    clientes_por_id_hist = {c.get('id'): c for c in banco_clientes if c.get('ativo', True) and c.get('id')}
+    clientes_por_nome_hist = {str(c.get('nome', '')).strip().casefold(): c for c in banco_clientes if c.get('ativo', True)}
+    icone_wa_hist = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg>"
+    icone_copy_hist = "<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='9' width='13' height='13' rx='2' ry='2'/><path d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/></svg>"
+
     for orcamento in orcamentos_ordenados:
         if not orcamento.get('ativo', True):
             continue
         numero = escape(orcamento['numero'])
+        numero_raw = str(orcamento['numero'])
         status = orcamento.get('status', 'Em análise')
         status_exibicao = 'Aprovado / Em produção' if status == 'Em produção' else status
         revisao = f".R{int(orcamento.get('revisao', 0))}" if orcamento.get('revisao', 0) else ''
-        revisado_por = f"<br><small>Revisado por {escape(orcamento.get('revisado_por', ''))} em {escape(orcamento.get('revisado_em', ''))}</small>" if orcamento.get('revisao', 0) else ''
+        revisado_em_br = formatar_data_hora_br(orcamento.get('revisado_em', ''))
+        revisado_por = f"<br><small style='color:#6b7c75;'>Revisado por {escape(orcamento.get('revisado_por', ''))} em {escape(revisado_em_br)}</small>" if orcamento.get('revisao', 0) else ''
         parcelas = orcamento.get('parcelas_previstas', [])
         entrada = parcelas[0] if parcelas else {}
-        entrada_valor_atual = float(orcamento.get('entrada_valor', entrada.get('valor', 0)))
-        saldo_recebimento = max(0, round(float(orcamento.get('valor_total', 0)) - recebido_orcamento(orcamento['numero']), 2))
-        registro_recebimento = ''
+        entrada_valor_atual = float(orcamento.get('entrada_valor', entrada.get('valor', 0)) or 0)
+        valor_total_orc = float(orcamento.get('valor_total', 0) or 0)
+        total_recebido_orc = round(recebido_orcamento(orcamento['numero']), 2)
+        saldo_recebimento = max(0.0, round(valor_total_orc - total_recebido_orc, 2))
         pode_registrar_recebimento = pode_acessar(usuario, '/financeiro', escrever=True)
         status_recebivel = status in ('Aprovado', 'Em produção', 'Concluído', 'Vendido')
+
+        # Lista de recebimentos EXCLUSIVOS deste orçamento
+        recs_orc = sorted(
+            [r for r in banco_recebimentos if r.get('orcamento_numero') == numero_raw],
+            key=lambda r: r.get('data', ''),
+            reverse=True,
+        )
+        linhas_recs_orc = ''.join(
+            f"<div class='hist-rec-row'>"
+            f"<div><strong>{escape(r.get('descricao', 'Pagamento'))}</strong><small>{escape(formatar_data_br(r.get('data', '')))} · {escape(r.get('forma_pagamento_nome', '-'))} · {escape(r.get('usuario_nome', '-'))}</small></div>"
+            f"<strong class='hist-rec-val'>{moeda(r.get('valor', 0))}</strong>"
+            f"</div>"
+            for r in recs_orc
+        )
+        conteudo_recs_orc = linhas_recs_orc or "<div class='muted' style='font-size:12.5px;'>Nenhum recebimento registrado ainda.</div>"
+        bloco_recs_existentes = (
+            f"<div class='hist-secao'>"
+            f"<div class='hist-secao-head'><strong>Recebimentos deste orçamento ({len(recs_orc)})</strong><span class='hist-rec-total'>{moeda(total_recebido_orc)}</span></div>"
+            f"{conteudo_recs_orc}"
+            f"</div>"
+        ) if (status_recebivel or recs_orc) else ''
+
+        registro_recebimento = ''
         if pode_registrar_recebimento and status_recebivel and saldo_recebimento > 0:
+            val_50 = round(saldo_recebimento / 2, 2)
+            val_ent_btn = min(saldo_recebimento, entrada_valor_atual) if entrada_valor_atual > 0 else 0
+            btn_ent_atalho = f"<button type='button' class='btn-val-atalho' data-set-val='{val_ent_btn:.2f}'>Entrada ({moeda(val_ent_btn)})</button>" if val_ent_btn > 0 and val_ent_btn != saldo_recebimento else ''
             registro_recebimento = f"""
                 <form method='POST' action='/registrar_recebimento' class='recebimento-historico'>
                     <input type='hidden' name='orcamento_numero' value='{numero}'>
-                    <strong>Registrar recebimento</strong>
-                    <small>Saldo atual: {moeda(saldo_recebimento)}</small>
-                    <label>Valor recebido</label><input type='number' name='valor' min='0.01' max='{saldo_recebimento:.2f}' step='0.01' value='{saldo_recebimento:.2f}' required>
-                    <label>Etapa</label><select name='etapa'><option>Entrada</option><option>Entrega do material</option><option>Pagamento parcial</option><option>Outro</option></select>
-                    <label>Forma de pagamento</label><select name='forma_pagamento_id' required>{formas_recebimento_opcoes}</select>
-                    <label>Data</label><input type='date' name='data' value='{datetime.now().date().isoformat()}' required>
+                    <div class='hist-secao-head'><strong>Registrar recebimento</strong><small>Saldo atual: {moeda(saldo_recebimento)}</small></div>
+                    <div class='hist-val-atalhos'>
+                        <button type='button' class='btn-val-atalho' data-set-val='{saldo_recebimento:.2f}'>Saldo total ({moeda(saldo_recebimento)})</button>
+                        <button type='button' class='btn-val-atalho' data-set-val='{val_50:.2f}'>50% ({moeda(val_50)})</button>
+                        {btn_ent_atalho}
+                    </div>
+                    <div class='linha'>
+                        <div><label>Valor recebido (R$)</label><input type='number' name='valor' min='0.01' max='{saldo_recebimento:.2f}' step='0.01' value='{saldo_recebimento:.2f}' required></div>
+                        <div><label>Data</label><input type='date' name='data' value='{datetime.now().date().isoformat()}' required></div>
+                    </div>
+                    <div class='linha'>
+                        <div><label>Etapa</label><select name='etapa'><option>Entrada</option><option>Entrega do material</option><option>Pagamento parcial</option><option>Outro</option></select></div>
+                        <div><label>Forma de pagamento</label><select name='forma_pagamento_id' required>{formas_recebimento_opcoes}</select></div>
+                    </div>
                     <button type='submit'>Confirmar recebimento</button>
                 </form>
             """
+
         acoes_status = ''
         if status == 'Em análise':
-            acoes_status = f"<form method='POST' action='/aprovar_orcamento'><input type='hidden' name='numero' value='{numero}'><button class='secondary' type='submit'>Aprovar e iniciar produção</button></form>"
+            sug_val = min(valor_total_orc, entrada_valor_atual) if entrada_valor_atual > 0 else 0.0
+            sug_30 = round(valor_total_orc * 0.3, 2)
+            sug_50 = round(valor_total_orc * 0.5, 2)
+            campos_receb_aprov = ''
+            if pode_registrar_recebimento:
+                campos_receb_aprov = f"""
+                    <div class='hist-aprov-receb'>
+                        <small style='display:block;margin-bottom:8px;color:#3d534a;'>Já recebeu entrada ou pagamento? Informe abaixo (deixe <strong>0,00</strong> se ainda não houve pagamento):</small>
+                        <div class='hist-val-atalhos'>
+                            <button type='button' class='btn-val-atalho' data-set-val='0.00'>Sem entrada (R$ 0)</button>
+                            <button type='button' class='btn-val-atalho' data-set-val='{sug_30:.2f}'>30% ({moeda(sug_30)})</button>
+                            <button type='button' class='btn-val-atalho' data-set-val='{sug_50:.2f}'>50% ({moeda(sug_50)})</button>
+                            <button type='button' class='btn-val-atalho' data-set-val='{valor_total_orc:.2f}'>100%</button>
+                        </div>
+                        <div class='linha'>
+                            <div><label>Valor recebido na aprovação (R$)</label><input type='number' name='valor_recebido' min='0' max='{valor_total_orc:.2f}' step='0.01' value='{sug_val:.2f}'></div>
+                            <div><label>Data</label><input type='date' name='data' value='{datetime.now().date().isoformat()}'></div>
+                        </div>
+                        <div class='linha'>
+                            <div><label>Etapa</label><select name='etapa'><option>Entrada</option><option>Pagamento parcial</option><option>Entrega do material</option><option>Outro</option></select></div>
+                            <div><label>Forma de pagamento</label><select name='forma_pagamento_id'>{formas_recebimento_opcoes}</select></div>
+                        </div>
+                    </div>
+                """
+            acoes_status = f"""
+                <form method='POST' action='/aprovar_orcamento' class='hist-secao hist-secao-aprovar'>
+                    <input type='hidden' name='numero' value='{numero}'>
+                    <div class='hist-secao-head'><strong>Aprovar orçamento e iniciar produção</strong></div>
+                    {campos_receb_aprov}
+                    <button type='submit'>Aprovar e iniciar produção</button>
+                </form>
+            """
         elif status == 'Em produção':
-            acoes_status = f"<form method='POST' action='/concluir_orcamento'><input type='hidden' name='numero' value='{numero}'><button type='submit'>Marcar como concluído</button></form>"
+            acoes_status = f"<form method='POST' action='/concluir_orcamento' class='hist-secao'><input type='hidden' name='numero' value='{numero}'><div class='hist-secao-head'><strong>Finalização do pedido</strong></div><button type='submit'>Marcar como concluído</button></form>"
+
         gordura_pct = float(orcamento.get('gordura_percentual', 0) or 0)
         subtotal_base_hist = float(orcamento.get('subtotal_itens', 0) or 0)
         subtotal_gord_hist = float(orcamento.get('subtotal_com_gordura', 0) or 0)
         if subtotal_gord_hist > 0 and subtotal_base_hist > 0:
             valor_gordura_hist = max(0.0, round(subtotal_gord_hist - subtotal_base_hist, 2))
         elif gordura_pct > 0:
-            total_bruto_hist = float(orcamento.get('valor_total', 0) or 0) + float(orcamento.get('desconto_valor', 0) or 0)
+            total_bruto_hist = valor_total_orc + float(orcamento.get('desconto_valor', 0) or 0)
             valor_gordura_hist = max(0.0, round(total_bruto_hist - (total_bruto_hist / (1 + gordura_pct / 100)), 2))
         else:
             valor_gordura_hist = 0.0
@@ -1998,24 +2298,60 @@ def renderizar_historico(usuario=None, ordem='recentes'):
         classe_margem = 'tag-margem alta' if gordura_pct > 100 else ('tag-margem' if gordura_pct > 0 else 'tag-margem zero')
         detalhe_margem = f"<br><small class='margem-valor'>+{moeda(valor_gordura_hist)}</small>" if gordura_pct > 0 and valor_gordura_hist > 0 else ''
         celula_margem = f"<span class='{classe_margem}'>{gordura_txt}</span>{detalhe_margem}"
+
+        cli_obj = clientes_por_id_hist.get(orcamento.get('cliente_id')) or clientes_por_nome_hist.get(str(orcamento.get('cliente_nome', '')).strip().casefold())
+        tel_cli = str((cli_obj or {}).get('telefone') or '').strip()
+        msg_hist = f"Olá, {orcamento.get('cliente_nome', 'cliente')}! Segue atualização do orçamento {numero_raw} ({moeda(valor_total_orc)}) - status: {status_exibicao}."
+        if saldo_recebimento > 0 and status_recebivel:
+            msg_hist += f" Saldo pendente: {moeda(saldo_recebimento)}."
+        wa_hist = link_whatsapp_cliente(tel_cli, msg_hist)
+        btn_wa_hist = f"<a class='btn-wa' href='{wa_hist}' target='_blank' rel='noopener'>{icone_wa_hist}<span>WhatsApp</span></a>" if wa_hist else ""
+        msg_hist_attr = escape(msg_hist, quote=True)
+        data_emissao_br = formatar_data_br(orcamento.get('data', ''))
+        vendedor_hist = str(orcamento.get('vendedor') or 'Não informado').strip()
+
         linhas.append(f"""
-            <tr><td><strong>{escape(orcamento['cliente_nome'])}</strong></td><td style='font-family:var(--font-mono);font-size:12px;'>{numero}{revisao}</td><td>{escape(orcamento.get('material_nome', '-'))}</td>
-            <td style='font-variant-numeric:tabular-nums;'>{len(orcamento.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(orcamento['valor_total'])}</td>
+            <tr><td><strong>{escape(orcamento['cliente_nome'])}</strong><br><small style='color:#71807c;font-variant-numeric:tabular-nums;'>{escape(data_emissao_br)}</small></td><td style='font-family:var(--font-mono);font-size:12px;'>{numero}{revisao}</td><td>{escape(orcamento.get('material_nome', '-'))}</td>
+            <td style='font-variant-numeric:tabular-nums;'>{len(orcamento.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(valor_total_orc)}</td>
             <td>{celula_margem}</td>
             <td><span class='status'>{escape(status_exibicao)}</span>{revisado_por}</td>
             <td><a class='btn-pdf-link' href='/emitir_orcamento?id={numero}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>PDF</a></td>
-            <td><details><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'>
-                <form method='POST' action='/alterar_orcamento'>
-                    <input type='hidden' name='numero' value='{numero}'>
-                    <label>Observações</label><textarea name='observacoes'>{escape(orcamento.get('observacoes', ''))}</textarea>
-                    <label>Entrada (R$)</label><input type='number' name='entrada_valor' min='0' max='{float(orcamento.get('valor_total', 0)):.2f}' step='0.01' value='{entrada_valor_atual:.2f}'>
-                    <label>Prazo de entrega (dias)</label><input type='number' name='prazo_entrega_dias' min='1' step='1' value='{int(orcamento.get('prazo_entrega_dias', 6))}'>
-                    <a class='link' href='/orcamentos?editar={numero}'>Revisar orçamento e itens</a>
-                </form>
-                {registro_recebimento}
+            <td><details data-titulo='{escape(orcamento['cliente_nome'])} · {numero}{revisao}'><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu modal-amplo'>
+                <div class='hist-modal-meta'>
+                    <span class='status'>{escape(status_exibicao)}</span>
+                    <span>Emissão: <strong>{escape(data_emissao_br)}</strong></span>
+                    <span>Vendedor: <strong>{escape(vendedor_hist)}</strong></span>
+                    <span>Margem: <span class='{classe_margem}'>{gordura_txt}</span></span>
+                </div>
+                <div class='hist-modal-kpis'>
+                    <div><span>Valor total</span><strong>{moeda(valor_total_orc)}</strong></div>
+                    <div><span>Recebido</span><strong style='color:var(--green-dark)'>{moeda(total_recebido_orc)}</strong></div>
+                    <div><span>Em aberto</span><strong style='color:{'#bd5d32' if saldo_recebimento > 0 else '#5d6e67'}'>{moeda(saldo_recebimento)}</strong></div>
+                </div>
+                <div class='hist-quick-actions'>
+                    <a class='btn-hist-atalho primario' href='/orcamentos?editar={numero}'>Revisar itens e valores</a>
+                    <a class='btn-pdf-link' href='/emitir_orcamento?id={numero}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>Abrir PDF</a>
+                    {btn_wa_hist}
+                    <button type='button' class='btn-copiar-msg' data-msg="{msg_hist_attr}">{icone_copy_hist}<span>Copiar msg</span></button>
+                </div>
+
                 {acoes_status}
-                <form method='POST' action='/excluir_orcamento' onsubmit='return confirm(\"Arquivar este orçamento?\")'>
-                    <input type='hidden' name='numero' value='{numero}'><button class='warning' type='submit'>Excluir orçamento</button>
+                {registro_recebimento}
+                {bloco_recs_existentes}
+
+                <form method='POST' action='/alterar_orcamento' class='hist-secao'>
+                    <input type='hidden' name='numero' value='{numero}'>
+                    <div class='hist-secao-head'><strong>Observações, entrada e prazo</strong></div>
+                    <label>Observações</label><textarea name='observacoes' style='min-height:76px;'>{escape(orcamento.get('observacoes', ''))}</textarea>
+                    <div class='linha'>
+                        <div><label>Entrada prevista (R$)</label><input type='number' name='entrada_valor' min='0' max='{valor_total_orc:.2f}' step='0.01' value='{entrada_valor_atual:.2f}'></div>
+                        <div><label>Prazo de entrega (dias)</label><input type='number' name='prazo_entrega_dias' min='1' step='1' value='{int(orcamento.get('prazo_entrega_dias', 6))}'></div>
+                    </div>
+                    <button type='submit' class='secondary'>Salvar alterações</button>
+                </form>
+
+                <form method='POST' action='/excluir_orcamento' class='hist-danger' onsubmit='return confirm(\"Arquivar este orçamento?\")'>
+                    <input type='hidden' name='numero' value='{numero}'><button class='warning' type='submit'>Arquivar / Excluir orçamento</button>
                 </form>
             </div></details></td></tr>
         """)
@@ -2031,19 +2367,51 @@ def renderizar_historico(usuario=None, ordem='recentes'):
             det = f"<br><small style='color:#53645c;'>+{moeda(vg)}</small>" if (gp > 0 and vg > 0) else ''
             return f"<strong>{gt}</strong>{det}" if gp > 0 else gt
         linhas_leitura = ''.join(
-            f"<tr><td><strong>{escape(item.get('cliente_nome', ''))}</strong></td><td style='font-family:var(--font-mono);font-size:12px;'>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td style='font-variant-numeric:tabular-nums;'>{len(item.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(item.get('valor_total', 0))}</td><td>{_celula_margem_leitura(item)}</td><td><span class='status'>{escape(item.get('status', 'Em análise'))}</span></td><td><a class='btn-pdf-link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>PDF</a></td></tr>"
+            f"<tr><td><strong>{escape(item.get('cliente_nome', ''))}</strong><br><small style='color:#71807c;font-variant-numeric:tabular-nums;'>{escape(formatar_data_br(item.get('data', '')))}</small></td><td style='font-family:var(--font-mono);font-size:12px;'>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td style='font-variant-numeric:tabular-nums;'>{len(item.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(item.get('valor_total', 0))}</td><td>{_celula_margem_leitura(item)}</td><td><span class='status'>{escape(item.get('status', 'Em análise'))}</span></td><td><a class='btn-pdf-link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>PDF</a></td></tr>"
             for item in orcamentos_ordenados
         ) or '<tr><td colspan="8" class="muted">Nenhum orçamento registrado.</td></tr>'
         return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
     auditoria = ''.join(
-        f"<tr><td>{escape(item.get('data_hora', ''))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
+        f"<tr><td style='white-space:nowrap;font-variant-numeric:tabular-nums;'>{escape(formatar_data_hora_br(item.get('data_hora', '')))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
         for item in reversed(banco_auditoria[-30:])
     ) or '<tr><td colspan="5" class="muted">Nenhuma alteração registrada.</td></tr>'
 
     return pagina_base(
         "/historico",
         f"""
-        <style>.recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #d5e4dc; border-left:4px solid var(--green); border-radius:9px; background:#f4f8f5; }} .recebimento-historico strong,.recebimento-historico small {{ display:block; margin-bottom:8px; }} .recebimento-historico small {{ color:var(--green-dark); font-weight:700; }} .tag-margem {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#e7f2ec; color:var(--green-dark); font-size:12px; font-weight:700; white-space:nowrap; }} .tag-margem.alta {{ background:#fff2dc; color:#8c5612; border:1px solid #ebd0a0; }} .tag-margem.zero {{ background:#f2f4f3; color:#6b7a74; font-weight:600; }} .margem-valor {{ display:inline-block; margin-top:2px; color:#53645c; font-size:11.5px; font-weight:600; white-space:nowrap; }}</style>
+        <style>
+            .recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #cce0d5; border-left:4px solid var(--green); border-radius:10px; background:#f4f9f6; display:grid; gap:10px; }}
+            .hist-modal-meta {{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; font-size:12px; color:#55665f; }}
+            .hist-modal-kpis {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:12px; }}
+            .hist-modal-kpis > div {{ padding:10px 12px; border:1px solid #e1e8e4; border-radius:9px; background:#f7faf8; display:grid; gap:2px; }}
+            .hist-modal-kpis span {{ font-size:11px; color:var(--muted); font-weight:600; }}
+            .hist-modal-kpis strong {{ font-size:15px; font-variant-numeric:tabular-nums; }}
+            .hist-quick-actions {{ display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid #e6ede9; }}
+            .btn-hist-atalho {{ display:inline-flex; align-items:center; min-height:32px; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:650; text-decoration:none; white-space:nowrap; }}
+            .btn-hist-atalho.primario {{ background:var(--green); color:#fff; }}
+            .btn-hist-atalho.primario:hover {{ background:var(--green-dark); text-decoration:none; }}
+
+            .hist-secao {{ margin:12px 0; padding:14px; border:1px solid #e2e9e5; border-radius:10px; background:#fafcfb; display:grid; gap:10px; }}
+            .hist-secao-aprovar {{ border-color:#c6ddd1; border-left:4px solid var(--green); background:#f3f9f5; }}
+            .hist-secao-head {{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--ink); }}
+            .hist-secao-head small {{ color:var(--green-dark); font-weight:700; font-variant-numeric:tabular-nums; }}
+            .hist-aprov-receb {{ padding:11px; border:1px dashed #b9d4c6; border-radius:8px; background:#fff; display:grid; gap:9px; }}
+            .hist-val-atalhos {{ display:flex; flex-wrap:wrap; gap:5px; }}
+            .btn-val-atalho {{ width:auto; min-height:27px; padding:2px 9px; border:1px solid #cddcd4; border-radius:6px; background:#fff; color:#2b4f41; font-size:11.5px; font-weight:600; font-variant-numeric:tabular-nums; }}
+            .btn-val-atalho:hover {{ background:#e7f2ec; border-color:#9fc0b0; box-shadow:none; }}
+
+            .hist-rec-row {{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #e5ece8; border-radius:8px; background:#fff; }}
+            .hist-rec-row strong {{ font-size:12.5px; }}
+            .hist-rec-row small {{ display:block; color:#697a73; font-size:11px; font-variant-numeric:tabular-nums; }}
+            .hist-rec-val {{ color:var(--green-dark); font-variant-numeric:tabular-nums; white-space:nowrap; }}
+            .hist-rec-total {{ color:var(--green-dark); font-weight:700; font-variant-numeric:tabular-nums; }}
+            .hist-danger {{ margin-top:14px; padding-top:12px; border-top:1px solid #e8eeeb; }}
+
+            .tag-margem {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#e7f2ec; color:var(--green-dark); font-size:12px; font-weight:700; white-space:nowrap; }}
+            .tag-margem.alta {{ background:#fff2dc; color:#8c5612; border:1px solid #ebd0a0; }}
+            .tag-margem.zero {{ background:#f2f4f3; color:#6b7a74; font-weight:600; }}
+            .margem-valor {{ display:inline-block; margin-top:2px; color:#53645c; font-size:11.5px; font-weight:600; white-space:nowrap; }}
+        </style>
         <h2>Histórico de orçamentos</h2>
         {filtro_ordem}
         <div class="busca-cadastro"><input type="search" data-filtro-local="#lista-historico" placeholder="Buscar cliente, número, material ou status"></div>
@@ -2054,6 +2422,18 @@ def renderizar_historico(usuario=None, ordem='recentes'):
             </table>
         </div>
         <details class="panel auditoria"><summary>Alterações recentes e responsáveis</summary><table><tr><th>Data/hora</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr>{auditoria}</table></details>
+        <script>
+            document.addEventListener('click', ev => {{
+                const btn = ev.target.closest?.('[data-set-val]');
+                if (!btn) return;
+                const form = btn.closest('form');
+                const input = form?.querySelector('input[name="valor"], input[name="valor_recebido"]');
+                if (input) {{
+                    input.value = btn.dataset.setVal;
+                    input.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                }}
+            }});
+        </script>
         """,
         usuario,
     )
@@ -2381,13 +2761,13 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .total-orcamento {{ padding: 14px 18px; border: 1px solid #cbded3; border-radius: 8px; background: #edf4ef; text-align: right; font-size: 18px; font-weight: 700; }}
             .total-orcamento strong {{ color: var(--green); }}
             .secao-orcamento {{ padding: 18px; border: 1px solid #e1e8e4; border-radius: 8px; background: #fff; }}
-            .pagamento-grid {{ display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(180px, .8fr) minmax(180px, .8fr); gap: 14px; align-items: end; }}
+            .pagamento-grid {{ display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(180px, .8fr) minmax(180px, .8fr); gap: 14px; align-items: start; }}
             .resumo-pagamento {{ display: flex; justify-content: flex-end; gap: 32px; padding-top: 14px; color: #53645c; }}
             .resumo-pagamento strong {{ color: var(--green); }}
             .desconto-gordura {{ display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr); gap: 14px; align-items: end; margin: 14px 0; }}
             .gordura-interna {{ margin: 10px 0 14px; }}
             .gordura-interna summary {{ color: #66756f; cursor: pointer; font-size: 12px; font-weight: 600; }}
-            .desconto-resumo {{ margin-top: 10px; text-align: right; color: #53645c; font-size: 13px; }}
+            .desconto-resumo {{ display: flex; align-items: center; justify-content: flex-end; min-height: 42px; text-align: right; color: #53645c; font-size: 13px; }}
             .acoes-orcamento {{ display: flex; justify-content: flex-end; align-items: center; gap: 16px; }}
             .acoes-orcamento button {{ width: auto; min-width: 190px; }}
             .orcamento-topo {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; }}
@@ -4508,15 +4888,15 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             return f"<span class='tag-prazo proximo'>Em {diff}d</span>", diff
         return "<span class='tag-prazo ok'>No prazo</span>", diff
 
-    def _botoes_contato_html(telefone, mensagem, label_wa='WhatsApp'):
+    def _botoes_contato_html(telefone, mensagem, label_wa='WhatsApp', cliente_nome=''):
         url_wa = _url_whatsapp(telefone, mensagem)
         msg_attr = escape(mensagem, quote=True)
         icone_wa = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg>"
         icone_copy = "<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='9' width='13' height='13' rx='2' ry='2'/><path d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/></svg>"
         btn_wa = f"<a class='btn-wa' href='{url_wa}' target='_blank' rel='noopener'>{icone_wa}<span>{label_wa}</span></a>" if url_wa else ""
         btn_copy = f"<button type='button' class='btn-copiar-msg' data-msg=\"{msg_attr}\">{icone_copy}<span>Copiar msg</span></button>"
-        sem_tel = "" if url_wa else "<small class='fin-sub'>Sem telefone</small>"
-        return f"<div class='fin-contato-btns'>{btn_wa}{btn_copy}</div>{sem_tel}"
+        cad_tel = f"<a class='fin-cad-tel' href='/clientes?q={quote(str(cliente_nome or ''))}'>+ Cadastrar tel.</a>" if (not url_wa and cliente_nome) else ""
+        return f"<div class='fin-contato-btns'>{btn_wa}{btn_copy}</div>{cad_tel}"
 
     def tag_etapa_html(etapa):
         etapa_texto = str(etapa or 'Outro')
@@ -4574,7 +4954,7 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
                     msg_wa = f"Olá, {cli_nome}! Seu pedido {num_orc} ({etapa}) está previsto para {quando_txt} ({data_prev_br}), com saldo de {moeda(restante)}. Qualquer dúvida estou à disposição!"
                 else:
                     msg_wa = f"Olá, {cli_nome}! Passando para confirmar o andamento do pedido {num_orc} ({etapa}), previsto para {data_prev_br}. Saldo pendente: {moeda(restante)}."
-                botoes_contato = _botoes_contato_html(tel_cli, msg_wa, 'WhatsApp')
+                botoes_contato = _botoes_contato_html(tel_cli, msg_wa, 'WhatsApp', cli_nome)
                 linhas_parcelas.append(
                     f"<tr><td style='font-family:var(--font-mono);font-size:12px;'>{escape(num_orc)}</td>"
                     f"<td><strong>{escape(cli_nome)}</strong></td>"
@@ -4592,6 +4972,7 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
                     alertas_lista.append({
                         'prioridade': prioridade,
                         'categoria': 'contato',
+                        'subtipo': 'entrega',
                         'nivel': nivel,
                         'tipo': 'Entrega / Cobrança',
                         'titulo': f"{cli_nome} · {titulo_alerta}",
@@ -4620,11 +5001,12 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             alertas_lista.append({
                 'prioridade': 1 if idade >= 7 else 3,
                 'categoria': 'contato',
+                'subtipo': 'followup',
                 'nivel': 'alta' if idade >= 7 else 'media',
                 'tipo': 'Follow-up',
                 'titulo': f"{cli_nome} · Aguardando resposta há {idade} dias",
                 'detalhe': f"Orçamento {num_orc} · Vendedor: {vend_nome} · Valor: {moeda(val_orc)} (emitido em {_data_br(data_txt)})",
-                'acoes': _botoes_contato_html(tel_cli, msg_follow, 'Cobrar retorno'),
+                'acoes': _botoes_contato_html(tel_cli, msg_follow, 'Cobrar retorno', cli_nome),
             })
 
     # Alertas de revisão de preço / margem (orçamentos do período + em análise)
@@ -4657,6 +5039,7 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             alertas_lista.append({
                 'prioridade': 4 if nivel == 'media' else 5,
                 'categoria': 'preco',
+                'subtipo': 'preco',
                 'nivel': nivel,
                 'tipo': 'Revisar preço',
                 'titulo': f"{cli_nome} · {', '.join(motivos).capitalize()}",
@@ -4665,12 +5048,13 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             })
 
     alertas_lista.sort(key=lambda a: a['prioridade'])
-    qtd_alertas_contato = sum(1 for a in alertas_lista if a['categoria'] == 'contato')
-    qtd_alertas_preco = sum(1 for a in alertas_lista if a['categoria'] == 'preco')
+    qtd_alertas_entrega = sum(1 for a in alertas_lista if a['subtipo'] == 'entrega')
+    qtd_alertas_followup = sum(1 for a in alertas_lista if a['subtipo'] == 'followup')
+    qtd_alertas_preco = sum(1 for a in alertas_lista if a['subtipo'] == 'preco')
     cards_alertas = []
-    for al in alertas_lista[:24]:
+    for al in alertas_lista[:40]:
         cards_alertas.append(
-            f"<div class='alerta-item nivel-{al['nivel']}' data-alerta-cat='{al['categoria']}'>"
+            f"<div class='alerta-item nivel-{al['nivel']}' data-alerta-cat='{al['categoria']}' data-alerta-sub='{al['subtipo']}'>"
             f"<div class='alerta-info'>"
             f"<div class='alerta-meta'><span class='alerta-tipo cat-{al['categoria']} nivel-{al['nivel']}'>{escape(al['tipo'])}</span><strong>{escape(al['titulo'])}</strong></div>"
             f"<small>{escape(al['detalhe'])}</small>"
@@ -4678,22 +5062,35 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             f"<div class='alerta-acoes'>{al['acoes']}</div>"
             f"</div>"
         )
-    excedente_alertas = f"<div class='fin-nota-metrica' style='margin:8px 0 0;'>Exibindo os 24 alertas mais prioritários de {len(alertas_lista)} no total.</div>" if len(alertas_lista) > 24 else ""
+    excedente_alertas = f"<div class='fin-nota-metrica' style='margin:8px 0 0;'>Exibindo os 40 alertas mais prioritários de {len(alertas_lista)} no total.</div>" if len(alertas_lista) > 40 else ""
     painel_alertas_html = f"""
-        <div class='panel painel-alertas'>
+        <div class='panel painel-alertas' id='painel-alertas-fin'>
             <div class='panel-head-sort'>
-                <h3>Indicadores de contato e revisão</h3>
-                <div class='fin-sort-group' role='group' aria-label='Filtrar alertas'>
-                    <button type='button' class='fin-sort-btn ativo' data-filtro-alerta='todos'>Todos ({len(alertas_lista)})</button>
-                    <button type='button' class='fin-sort-btn' data-filtro-alerta='contato'>Avisar clientes ({qtd_alertas_contato})</button>
-                    <button type='button' class='fin-sort-btn' data-filtro-alerta='preco'>Revisar preço ({qtd_alertas_preco})</button>
+                <div class='alertas-head-esq'>
+                    <h3>Indicadores de contato e revisão</h3>
+                    <span class='alerta-resumo-pill contato'>{qtd_alertas_entrega + qtd_alertas_followup} avisar</span>
+                    <span class='alerta-resumo-pill preco'>{qtd_alertas_preco} revisar</span>
                 </div>
+                <button type='button' class='btn-toggle-alertas' id='btn-toggle-alertas' aria-expanded='true'>
+                    <span>Minimizar</span>
+                    <svg class='alertas-chevron' viewBox='0 0 24 24' aria-hidden='true'><polyline points='6 9 12 15 18 9'/></svg>
+                </button>
             </div>
-            <p class='fin-nota-metrica'>Alertas automáticos gerados a partir das datas de entrega, orçamentos em análise há 3+ dias e margens/descontos fora do padrão — com mensagem pronta para WhatsApp.</p>
-            <div class='alertas-lista' id='alertas-financeiro-lista'>
-                {''.join(cards_alertas) or "<div class='muted' style='padding:12px 0;'>Tudo em dia! Nenhum cliente pendente de aviso ou orçamento para revisar agora.</div>"}
+            <div class='alertas-corpo' id='alertas-corpo'>
+                <div class='alertas-toolbar'>
+                    <div class='fin-sort-group' role='group' aria-label='Filtrar alertas'>
+                        <button type='button' class='fin-sort-btn ativo' data-filtro-alerta='todos'>Todos ({len(alertas_lista)})</button>
+                        <button type='button' class='fin-sort-btn' data-filtro-alerta='entrega'>Entregas ({qtd_alertas_entrega})</button>
+                        <button type='button' class='fin-sort-btn' data-filtro-alerta='followup'>Follow-up ({qtd_alertas_followup})</button>
+                        <button type='button' class='fin-sort-btn' data-filtro-alerta='preco'>Revisar preço ({qtd_alertas_preco})</button>
+                    </div>
+                    <p class='fin-nota-metrica' style='margin:0;'>Entregas próximas/atrasadas, orçamentos em análise há 3+ dias e revisões de margem/desconto.</p>
+                </div>
+                <div class='alertas-lista' id='alertas-financeiro-lista'>
+                    {''.join(cards_alertas) or "<div class='muted' style='padding:12px 0;'>Tudo em dia! Nenhum cliente pendente de aviso ou orçamento para revisar agora.</div>"}
+                </div>
+                {excedente_alertas}
             </div>
-            {excedente_alertas}
         </div>
     """
 
@@ -4854,7 +5251,20 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
                 .btn-wa svg, .btn-copiar-msg svg {{ width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
 
                 .painel-alertas {{ border-left:4px solid var(--amber); }}
-                .alertas-lista {{ display:grid; gap:8px; }}
+                .alertas-head-esq {{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }}
+                .alerta-resumo-pill {{ display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; }}
+                .alerta-resumo-pill.contato {{ background:#fbe8e5; color:#a43b2c; }}
+                .alerta-resumo-pill.preco {{ background:#eee9f7; color:#5a3e87; }}
+                .btn-toggle-alertas {{ width:auto; min-height:32px; display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border:1px solid #d5e0da; border-radius:8px; background:#f7faf8; color:#3d5349; font-size:12px; font-weight:600; cursor:pointer; }}
+                .btn-toggle-alertas:hover {{ background:#e8f1ec; border-color:#adc5b9; box-shadow:none; }}
+                .alertas-chevron {{ width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s ease; }}
+                .painel-alertas.recolhido .alertas-chevron {{ transform:rotate(-90deg); }}
+                .painel-alertas.recolhido .alertas-corpo {{ display:none; }}
+                .painel-alertas.recolhido .panel-head-sort {{ margin-bottom:0; }}
+                .alertas-toolbar {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }}
+                .fin-cad-tel {{ display:inline-block; margin-top:3px; color:#276b58; font-size:11px; font-weight:600; text-decoration:none; }}
+                .fin-cad-tel:hover {{ text-decoration:underline; }}
+                .alertas-lista {{ display:grid; gap:8px; max-height:420px; overflow-y:auto; padding-right:4px; }}
                 .alerta-item {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:11px 14px; border:1px solid #e5ece8; border-left:3px solid #7f9289; border-radius:10px; background:#fafcfb; }}
                 .alerta-item[hidden] {{ display:none !important; }}
                 .alerta-item.nivel-alta {{ border-left-color:#c24b3a; background:#fff8f7; border-color:#f0dcd8; }}
@@ -4909,35 +5319,37 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
                         }}
                     }});
                 }}));
+                // Minimizar / expandir painel de alertas (com memória local)
+                const painelAlertas = document.getElementById('painel-alertas-fin');
+                const btnToggleAlertas = document.getElementById('btn-toggle-alertas');
+                const aplicarEstadoAlertas = recolhido => {{
+                    if (!painelAlertas) return;
+                    painelAlertas.classList.toggle('recolhido', recolhido);
+                    if (btnToggleAlertas) {{
+                        btnToggleAlertas.setAttribute('aria-expanded', recolhido ? 'false' : 'true');
+                        const sp = btnToggleAlertas.querySelector('span');
+                        if (sp) sp.textContent = recolhido ? 'Expandir' : 'Minimizar';
+                    }}
+                }};
+                try {{
+                    if (localStorage.getItem('cmg-alertas-minimizado') === '1') aplicarEstadoAlertas(true);
+                }} catch {{}}
+                btnToggleAlertas?.addEventListener('click', () => {{
+                    const novoEstado = !painelAlertas.classList.contains('recolhido');
+                    aplicarEstadoAlertas(novoEstado);
+                    try {{ localStorage.setItem('cmg-alertas-minimizado', novoEstado ? '1' : '0'); }} catch {{}}
+                }});
                 // Filtro dos alertas inteligentes
                 const botoesAlerta = [...document.querySelectorAll('[data-filtro-alerta]')];
-                const itensAlerta = [...document.querySelectorAll('[data-alerta-cat]')];
+                const itensAlerta = [...document.querySelectorAll('[data-alerta-sub]')];
                 botoesAlerta.forEach(btn => btn.addEventListener('click', () => {{
-                    const cat = btn.dataset.filtroAlerta;
+                    const sub = btn.dataset.filtroAlerta;
                     botoesAlerta.forEach(b => b.classList.toggle('ativo', b === btn));
-                    itensAlerta.forEach(item => {{ item.hidden = cat !== 'todos' && item.dataset.alertaCat !== cat; }});
-                }}));
-                // Copiar mensagem pronta para cliente
-                document.querySelectorAll('.btn-copiar-msg').forEach(btn => btn.addEventListener('click', async () => {{
-                    const msg = btn.dataset.msg || '';
-                    const span = btn.querySelector('span');
-                    const textoOriginal = span ? span.textContent : '';
-                    try {{
-                        await navigator.clipboard.writeText(msg);
-                    }} catch {{
-                        const ta = document.createElement('textarea');
-                        ta.value = msg;
-                        document.body.appendChild(ta);
-                        ta.select();
-                        document.execCommand('copy');
-                        ta.remove();
+                    itensAlerta.forEach(item => {{ item.hidden = sub !== 'todos' && item.dataset.alertaSub !== sub; }});
+                    if (painelAlertas?.classList.contains('recolhido')) {{
+                        aplicarEstadoAlertas(false);
+                        try {{ localStorage.setItem('cmg-alertas-minimizado', '0'); }} catch {{}}
                     }}
-                    btn.classList.add('copiado');
-                    if (span) span.textContent = 'Copiado!';
-                    setTimeout(() => {{
-                        btn.classList.remove('copiado');
-                        if (span) span.textContent = textoOriginal;
-                    }}, 1800);
                 }}));
             </script>
         """, usuario)
@@ -5731,7 +6143,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
             orcamento = next((item for item in banco_orcamentos if item.get('numero') == numero), None)
             forma = next((item for item in banco_formas_pagamento if item.get('id') == valor('forma_pagamento_id') and item.get('ativo', True)), None)
             try:
-                quantia = round(float(valor('valor')), 2)
+                quantia = round(float(str(valor('valor', '0')).replace(',', '.')), 2)
             except ValueError:
                 quantia = 0
             recebido = recebido_orcamento(numero)
@@ -5845,7 +6257,39 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 orcamento['aprovado'] = True
                 orcamento['aprovado_por'] = usuario['nome']
                 orcamento['aprovado_em'] = datetime.now().isoformat(timespec='seconds')
-                registrar_auditoria(usuario, 'aprovou e iniciou produção', 'orçamento', numero)
+                try:
+                    quantia_receb = round(float(str(valor('valor_recebido', '0') or '0').replace(',', '.')), 2)
+                except ValueError:
+                    quantia_receb = 0.0
+                saldo_aprov = round(float(orcamento.get('valor_total', 0) or 0) - recebido_orcamento(numero), 2)
+                detalhe_aprov = ''
+                if pode_acessar(usuario, '/financeiro', escrever=True) and 0 < quantia_receb <= saldo_aprov:
+                    forma = next((item for item in banco_formas_pagamento if item.get('id') == valor('forma_pagamento_id') and item.get('ativo', True)), None)
+                    if not forma:
+                        forma = next((item for item in banco_formas_pagamento if item.get('id') == orcamento.get('forma_pagamento_id') and item.get('ativo', True)), None)
+                    if not forma:
+                        forma = next((item for item in banco_formas_pagamento if item.get('ativo', True)), None)
+                    if forma:
+                        etapa_aprov = valor('etapa', 'Entrada') or 'Entrada'
+                        data_aprov = valor('data') or datetime.now().date().isoformat()
+                        banco_recebimentos.append({
+                            'id': novo_id('REC'),
+                            'orcamento_numero': numero,
+                            'cliente_nome': orcamento.get('cliente_nome', ''),
+                            'descricao': etapa_aprov,
+                            'forma_pagamento_id': forma['id'],
+                            'forma_pagamento_nome': forma['nome'],
+                            'valor': quantia_receb,
+                            'data': data_aprov,
+                            'usuario_id': usuario['id'],
+                            'usuario_nome': usuario['nome'],
+                        })
+                        if quantia_receb > float(orcamento.get('entrada_valor', 0) or 0):
+                            total_ap = float(orcamento.get('valor_total', 0) or 0)
+                            orcamento['entrada_valor'] = quantia_receb
+                            orcamento['entrada_percentual'] = round(quantia_receb * 100 / total_ap, 2) if total_ap else 0
+                        detalhe_aprov = f"Recebido {moeda(quantia_receb)} ({etapa_aprov} - {forma['nome']})"
+                registrar_auditoria(usuario, 'aprovou e iniciou produção', 'orçamento', numero, detalhe_aprov)
             redirecionar(self, '/historico')
             return
 
