@@ -75,9 +75,11 @@ def carregar_dados():
                 doc_ref.set(dados_iniciais)
                 return dados_iniciais
         except Exception as e:
+            # Parar aqui evita que dados locais antigos sejam gravados por cima da nuvem.
             print(f"❌ Erro ao buscar do Firebase: {e}", flush=True)
+            raise
             
-    # 2. Só usa o arquivo local se o Firebase falhar totalmente
+    # 2. Só usa o arquivo local quando não há Firebase configurado
     return carregar_dados_locais()
 
 def salvar_dados():
@@ -100,25 +102,88 @@ banco_recebimentos = dados_geral["recebimentos"]
 banco_usuarios = dados_geral["usuarios"]
 banco_auditoria = dados_geral["auditoria"]
 
-def conferir_orcamentos_salvos():
-    """Lista no log os orçamentos cujo item não bate com a soma das partes. Não altera dados."""
+def calcular_correcao(orcamento):
+    """Refaz os totais a partir das partes já salvas (preços da época). Retorna None se estiver certo."""
+    itens, mudou = [], False
+    fator = 1 + float(orcamento.get('gordura_percentual', 0) or 0) / 100
+    for original in orcamento.get('itens') or []:
+        item = dict(original)
+        if 'valor_material' in item:
+            correto = (float(item['valor_material']) + float(item.get('valor_linear_principal', 0))
+                       + sum(float(c.get('valor_total', 0)) for c in item.get('complementos', []))
+                       + sum(float(a.get('valor_total', 0)) for a in item.get('acabamentos', [])))
+            # O erro antigo só somava a mais; diferença negativa não é corrigida automaticamente.
+            if float(item.get('valor_total', 0)) - correto > 0.01:
+                item['valor_total'], mudou = correto, True
+        item['valor_total_com_gordura'] = round(float(item.get('valor_total', 0)) * fator, 2)
+        itens.append(item)
+    if not mudou:
+        return None
+    subtotal = round(sum(i['valor_total_com_gordura'] for i in itens), 2)
+    desconto = round(subtotal * float(orcamento.get('desconto_percentual', 0) or 0) / 100, 2)
+    total = round(subtotal - desconto, 2)
+    entrada = float(orcamento.get('entrada_valor', 0) or 0)
+    parcelas = [dict(p) for p in orcamento.get('parcelas_previstas', [])]
+    for parcela in parcelas:
+        if parcela.get('etapa') == 'Entrega do material':
+            parcela['valor'] = round(total - entrada, 2)
+    return {
+        'itens': itens,
+        'subtotal_itens': round(sum(float(i.get('valor_total', 0)) for i in itens), 2),
+        'subtotal_com_gordura': subtotal,
+        'desconto_valor': desconto,
+        'valor_total': total,
+        'entrada_percentual': round(entrada * 100 / total, 2) if total else 0,
+        'parcelas_previstas': parcelas,
+    }
+
+def orcamentos_com_erro():
+    encontrados = []
     for orcamento in banco_orcamentos:
         try:
-            diferenca = 0.0
-            for item in orcamento.get('itens', []):
-                if 'valor_material' not in item:
-                    continue
-                correto = (float(item['valor_material']) + float(item.get('valor_linear_principal', 0))
-                           + sum(float(c.get('valor_total', 0)) for c in item.get('complementos', []))
-                           + sum(float(a.get('valor_total', 0)) for a in item.get('acabamentos', [])))
-                diferenca += float(item.get('valor_total', 0)) - correto
-            if abs(diferenca) > 0.01:
-                print(f"⚠️ REVISAR orçamento {orcamento.get('numero')} - {orcamento.get('cliente_nome')} "
-                      f"({orcamento.get('status')}): itens com diferença de {diferenca:.2f} (sem gordura/desconto)", flush=True)
-        except (ValueError, TypeError, AttributeError) as erro:
+            novo = calcular_correcao(orcamento)
+            if novo:
+                encontrados.append((orcamento, novo))
+        except (ValueError, TypeError, AttributeError, KeyError) as erro:
             print(f"⚠️ Não foi possível conferir o orçamento {orcamento.get('numero')}: {erro}", flush=True)
+    return encontrados
 
-conferir_orcamentos_salvos()
+def fazer_backup():
+    if not db:
+        return False
+    try:
+        db.collection('backups').document(datetime.now().strftime('%Y%m%d_%H%M%S')).set(dados_geral)
+        return True
+    except Exception as erro:
+        print(f"❌ Erro ao criar backup: {erro}", flush=True)
+        return False
+
+def corrigir_orcamentos(usuario):
+    for orcamento, novo in orcamentos_com_erro():
+        anterior = float(orcamento.get('valor_total', 0))
+        orcamento.update(novo)
+        orcamento['revisao'] = int(orcamento.get('revisao', 0) or 0) + 1
+        orcamento['revisado_por'] = usuario['nome']
+        orcamento['revisado_em'] = datetime.now().isoformat(timespec='seconds')
+        registrar_auditoria(usuario, 'corrigiu cálculo', 'orçamento', orcamento.get('numero'),
+                            f"de {moeda(anterior)} para {moeda(novo['valor_total'])}")
+
+def renderizar_correcao(usuario):
+    linhas = ''.join(
+        f"<tr><td>{escape(numero_orcamento_exibicao(o))}</td><td>{escape(o.get('cliente_nome', ''))}</td>"
+        f"<td>{escape(o.get('status', ''))}</td><td>{moeda(o.get('valor_total', 0))}</td><td><b>{moeda(n['valor_total'])}</b></td>"
+        f"<td>{'Entrada maior que o novo total' if float(o.get('entrada_valor', 0) or 0) > n['valor_total'] else ''}</td></tr>"
+        for o, n in orcamentos_com_erro())
+    tamanhos = ''.join(
+        f"<li>{escape(chave)}: {len(json.dumps(valor, ensure_ascii=False, default=str).encode('utf-8')) / 1024:.0f} KB</li>"
+        for chave, valor in dados_geral.items())
+    tabela = (
+        "<table><tr><th>Número</th><th>Cliente</th><th>Status</th><th>Salvo</th><th>Correto</th><th>Atenção</th></tr>"
+        f"{linhas}</table><form method='post' action='/corrigir_orcamentos'>"
+        "<p><button type='submit'>Fazer backup e corrigir todos</button></p></form>"
+    ) if linhas else "<p>Nenhum orçamento com diferença.</p>"
+    return pagina_base('/historico', f"<h2>Correção de orçamentos</h2><div class='panel' style='overflow-x:auto'>{tabela}</div>"
+                       f"<h3>Tamanho aproximado dos dados (limite do documento: cerca de 1.024 KB)</h3><ul>{tamanhos}</ul>", usuario)
 
 SESSOES = {}
 NUMEROS_ORCAMENTO_RESERVADOS = set()
@@ -2651,6 +2716,17 @@ class MeuServidor(SimpleHTTPRequestHandler):
             self.wfile.write(conteudo)
             return
 
+        if caminho == '/corrigir_orcamentos':
+            if not usuario.get('administrador'):
+                self.send_error(403, 'Apenas administradores')
+                return
+            corpo = renderizar_correcao(usuario).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+
         if caminho not in ABAS and caminho != '/inicio':
             self.send_error(404)
             return
@@ -2766,6 +2842,17 @@ class MeuServidor(SimpleHTTPRequestHandler):
         usuario = usuario_da_requisicao(self)
         if not usuario:
             redirecionar(self, '/login')
+            return
+
+        if caminho == '/corrigir_orcamentos':
+            if not usuario.get('administrador'):
+                self.send_error(403, 'Apenas administradores')
+                return
+            if not fazer_backup():
+                self.pagina_erro(500, 'O backup falhou, por isso nada foi alterado.')
+                return
+            corrigir_orcamentos(usuario)
+            redirecionar(self, '/corrigir_orcamentos')
             return
 
         if caminho == '/plano_pdf':
