@@ -1110,15 +1110,128 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
             .action-backdrop {{ display:none; position:fixed; inset:0; z-index:90; background:#18231e88; backdrop-filter:blur(2px); }}
             .action-backdrop.visible {{ display:block; }}
             details > .acoes-menu {{ display:none !important; }}
-            details[open] > .acoes-menu {{ display:block !important; position:fixed !important; z-index:91 !important; top:50% !important; left:50% !important; right:auto !important; transform:translate(-50%,-50%) !important; width:min(520px,calc(100vw - 28px)) !important; max-height:84vh !important; overflow:auto !important; padding:0 16px 16px !important; border:1px solid #d4ded9; border-radius:10px; background:#fff; box-shadow:0 24px 70px #10201955; }}
-            .action-menu-head {{ position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 -16px 14px; padding:16px; border-bottom:1px solid var(--line); background:#fff; }}
-            .action-menu-head strong {{ overflow-wrap:anywhere; color:var(--ink); font-size:15px; }}
-            .action-menu-close {{ flex:none; width:36px; min-height:36px; padding:0; border-radius:8px; background:#edf2ef; color:var(--ink); font-size:23px; line-height:1; }}
-            .action-menu-close:hover {{ background:#dfe9e3; color:var(--ink); }}
+            details[open] > .acoes-menu {{ display:block !important; position:fixed !important; z-index:91 !important; top:50% !important; left:50% !important; right:auto !important; transform:translate(-50%,-50%) !important; width:min(540px,calc(100vw - 28px)) !important; max-height:84vh !important; overflow:auto !important; padding:0 18px 18px !important; border:1px solid #d4ded9; border-radius:12px; background:#fff; box-shadow:0 24px 70px #10201955; }}
+            .action-menu-head {{ position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 -18px 14px; padding:15px 18px; border-bottom:1px solid var(--line); background:#fff; }}
+            .action-menu-head strong {{ overflow-wrap:anywhere; color:var(--ink); font-size:15px; font-weight:700; }}
+            .action-menu-close {{ flex:none; width:34px; min-height:34px; padding:0; border-radius:8px; background:#edf2ef; color:var(--ink); font-size:21px; line-height:1; }}
+            .action-menu-close:hover {{ background:#dfe9e3; color:var(--ink); box-shadow:none; }}
             .action-menu-head + form {{ margin-top:0; }}
+            .acoes-menu form {{ margin-bottom:12px; }}
+            .acoes-menu form:last-child {{ margin-bottom:0; }}
+
+            /* Botões harmoniosos substituindo >Ações / >Alterar / >Orçamentos */
+            details > summary.btn-acao-tabela,
+            details:has(> .acoes-menu) > summary {{
+                list-style:none;
+                display:inline-flex;
+                align-items:center;
+                justify-content:center;
+                gap:6px;
+                min-height:32px;
+                padding:5px 11px;
+                border:1px solid #d2ddd7;
+                border-radius:8px;
+                background:#fff;
+                color:#244038;
+                font-size:12.5px;
+                font-weight:600;
+                line-height:1.2;
+                white-space:nowrap;
+                cursor:pointer;
+                user-select:none;
+                box-shadow:0 1px 2px #1020190a;
+                transition:background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+            }}
+            details > summary.btn-acao-tabela::-webkit-details-marker,
+            details:has(> .acoes-menu) > summary::-webkit-details-marker {{ display:none; }}
+            details > summary.btn-acao-tabela::marker,
+            details:has(> .acoes-menu) > summary::marker {{ content:''; }}
+            details > summary.btn-acao-tabela svg,
+            details:has(> .acoes-menu) > summary svg {{ width:14px; height:14px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:.88; }}
+            details > summary.btn-acao-tabela:hover,
+            details:has(> .acoes-menu) > summary:hover {{ background:#edf5f1; border-color:#adc5b9; color:var(--green-dark); box-shadow:0 2px 6px #1d514314; }}
+            details[open] > summary.btn-acao-tabela,
+            details[open]:has(> .acoes-menu) > summary {{ background:var(--green); border-color:var(--green); color:#fff; box-shadow:0 3px 10px #276b5828; }}
+            details > summary.btn-acao-tabela.variante-orcamentos {{ background:#f2f7f4; border-color:#cfe0d7; color:var(--green-dark); }}
+            details > summary.btn-acao-tabela.variante-orcamentos:hover {{ background:#e4efe9; border-color:#a8c4b6; }}
+            details[open] > summary.btn-acao-tabela.variante-orcamentos {{ background:var(--green); border-color:var(--green); color:#fff; }}
+
+            /* Link PDF harmonioso */
+            a.btn-pdf-link {{
+                display:inline-flex;
+                align-items:center;
+                gap:5px;
+                min-height:32px;
+                padding:5px 10px;
+                border:1px solid #d2ddd7;
+                border-radius:8px;
+                background:#f7faf8;
+                color:var(--green-dark);
+                font-size:12px;
+                font-weight:650;
+                text-decoration:none;
+                white-space:nowrap;
+                transition:background .15s ease, border-color .15s ease, box-shadow .15s ease;
+            }}
+            a.btn-pdf-link svg {{ width:13px; height:13px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+            a.btn-pdf-link:hover {{ background:#e7f2ec; border-color:#a8c4b6; text-decoration:none; box-shadow:0 2px 6px #1d514312; }}
+
+            /* Cabeçalhos recolhíveis harmoniosos (auditoria / gordura interna) */
+            .auditoria {{ padding:0; overflow:hidden; }}
+            .auditoria > summary {{
+                list-style:none;
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                gap:10px;
+                padding:15px 20px;
+                background:#f7faf8;
+                color:var(--ink);
+                cursor:pointer;
+                font-size:14.5px;
+                font-weight:650;
+                transition:background .15s ease;
+            }}
+            .auditoria > summary::-webkit-details-marker {{ display:none; }}
+            .auditoria > summary::marker {{ content:''; }}
+            .auditoria > summary:hover {{ background:#eef4f1; }}
+            .auditoria[open] > summary {{ border-bottom:1px solid var(--line); margin-bottom:0; }}
+            .auditoria > summary .summary-label {{ display:inline-flex; align-items:center; gap:8px; }}
+            .auditoria > summary .summary-chevron {{ width:16px; height:16px; flex:none; color:#5e7068; transition:transform .18s ease; }}
+            .auditoria[open] > summary .summary-chevron {{ transform:rotate(180deg); }}
+            .auditoria > table {{ margin:0; }}
+            .auditoria > table th {{ padding-left:20px; padding-right:20px; }}
+            .auditoria > table td {{ padding-left:20px; padding-right:20px; }}
+            .gordura-interna > summary {{
+                list-style:none;
+                display:inline-flex;
+                align-items:center;
+                gap:6px;
+                padding:5px 11px;
+                border:1px solid #d5e0da;
+                border-radius:8px;
+                background:#f6f9f7;
+                color:#4d6159;
+                font-size:12px;
+                font-weight:600;
+                cursor:pointer;
+                transition:background .15s ease, border-color .15s ease, color .15s ease;
+            }}
+            .gordura-interna > summary::-webkit-details-marker {{ display:none; }}
+            .gordura-interna > summary::marker {{ content:''; }}
+            .gordura-interna > summary:hover {{ background:#eaf2ee; border-color:#b7ccc1; color:var(--green-dark); }}
+            .gordura-interna[open] > summary {{ margin-bottom:8px; border-color:#9fc0b0; background:#e7f2ec; color:var(--green-dark); }}
+            .gordura-interna > summary .summary-chevron {{ width:13px; height:13px; flex:none; transition:transform .18s ease; }}
+            .gordura-interna[open] > summary .summary-chevron {{ transform:rotate(180deg); }}
         </style>
         <script>
             (() => {{
+                const ICONE_ACOES = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>';
+                const ICONE_ORCAMENTOS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+                const ICONE_EDITAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+                const ICONE_CHEVRON = '<svg class="summary-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+                const ICONE_HISTORICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--green)"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+
                 const fundo = document.createElement('div');
                 fundo.className = 'action-backdrop';
                 document.body.append(fundo);
@@ -1132,9 +1245,22 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
                     const linha = details.closest('tr');
                     const celulas = linha ? linha.querySelectorAll(':scope > td') : [];
                     const nomeEdicao = menu.querySelector('input[name="nome"]')?.value;
-                    const nomeHistorico = linha?.querySelector('td:nth-child(6) .status') ? `${{celulas[0]?.textContent.trim()}} · ${{celulas[1]?.textContent.trim()}}` : '';
-                    const nome = details.dataset.titulo || nomeEdicao || nomeHistorico || (details.closest('.grupo-cadastro') ? celulas[2]?.textContent : celulas[0]?.textContent) || '';
-                    const titulo = details.querySelector(':scope > summary')?.textContent.trim() || 'Ações';
+                    const nomeHistorico = linha?.querySelector('td:nth-child(6) .status, td:nth-child(7) .status') ? `${{celulas[0]?.textContent.trim()}} · ${{celulas[1]?.textContent.trim()}}` : '';
+                    const nome = details.dataset.titulo || nomeEdicao || nomeHistorico || (details.closest('.grupo-cadastro') ? celulas[1]?.textContent : celulas[0]?.textContent) || '';
+                    const summary = details.querySelector(':scope > summary');
+                    const titulo = summary?.textContent.trim() || 'Ações';
+                    if (summary && !summary.querySelector('svg')) {{
+                        summary.classList.add('btn-acao-tabela');
+                        const tLower = titulo.toLocaleLowerCase('pt-BR');
+                        if (tLower.startsWith('orçamentos') || tLower.startsWith('orcamentos')) {{
+                            summary.classList.add('variante-orcamentos');
+                            summary.innerHTML = `${{ICONE_ORCAMENTOS}}<span>${{summary.textContent.trim()}}</span>`;
+                        }} else if (tLower === 'alterar' || tLower === 'editar') {{
+                            summary.innerHTML = `${{ICONE_EDITAR}}<span>${{summary.textContent.trim()}}</span>`;
+                        }} else {{
+                            summary.innerHTML = `${{ICONE_ACOES}}<span>${{summary.textContent.trim()}}</span>`;
+                        }}
+                    }}
                     const cabecalho = document.createElement('div');
                     cabecalho.className = 'action-menu-head';
                     const texto = document.createElement('strong');
@@ -1159,6 +1285,16 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
                             document.body.style.overflow = '';
                         }}
                     }});
+                }});
+                document.querySelectorAll('details.auditoria > summary').forEach(summary => {{
+                    if (summary.querySelector('.summary-chevron')) return;
+                    const txt = summary.textContent.trim();
+                    summary.innerHTML = `<span class="summary-label">${{ICONE_HISTORICO}}<span>${{txt}}</span></span>${{ICONE_CHEVRON}}`;
+                }});
+                document.querySelectorAll('details.gordura-interna > summary').forEach(summary => {{
+                    if (summary.querySelector('.summary-chevron')) return;
+                    const txt = summary.textContent.trim();
+                    summary.innerHTML = `<span>${{txt}}</span>${{ICONE_CHEVRON}}`;
                 }});
                 fundo.addEventListener('click', fecharTudo);
                 document.addEventListener('keydown', evento => {{ if (evento.key === 'Escape') fecharTudo(); }});
@@ -1201,20 +1337,20 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
 def orcamentos_do_cliente_html(cliente):
     lista = [o for o in banco_orcamentos if o.get('cliente_id') == cliente['id'] and o.get('ativo', True)]
     itens = ''.join(
-        f"<div><a class='link' href='/emitir_orcamento?id={escape(o['numero'])}'>{escape(o['numero'])}</a> - {moeda(o.get('valor_total', 0))} - {escape(o.get('status', 'Em análise'))}</div>"
+        f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #edf2ef;'><span><a class='link' href='/emitir_orcamento?id={escape(o['numero'])}' target='_blank'>{escape(o['numero'])}</a> · <strong style='font-variant-numeric:tabular-nums'>{moeda(o.get('valor_total', 0))}</strong></span><span class='status'>{escape(o.get('status', 'Em análise'))}</span></div>"
         for o in sorted(lista, key=lambda o: o.get('data', ''), reverse=True)
-    ) or "<div class='muted'>Nenhum orçamento.</div>"
-    return f"<details data-titulo='{escape(cliente['nome'])}'><summary>Orçamentos ({len(lista)})</summary><div class='acoes-menu'>{itens}<p><a class='link' href='/orcamentos?cliente={escape(cliente['id'])}'>+ Novo orçamento</a></p></div></details>"
+    ) or "<div class='muted' style='padding:6px 0;'>Nenhum orçamento.</div>"
+    return f"<details data-titulo='{escape(cliente['nome'])}'><summary class='btn-acao-tabela variante-orcamentos'>Orçamentos ({len(lista)})</summary><div class='acoes-menu'>{itens}<p style='margin:14px 0 0;'><a class='link' href='/orcamentos?cliente={escape(cliente['id'])}'>+ Novo orçamento para este cliente</a></p></div></details>"
 
 def renderizar_clientes(usuario=None, busca=''):
     linhas = "".join(
-        f"<tr><td>{escape(cliente['nome'])}</td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td><td>{orcamentos_do_cliente_html(cliente)}</td><td><details><summary>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_cliente'><input type='hidden' name='id' value='{escape(cliente['id'])}'><label>Nome</label><input name='nome' value='{escape(cliente['nome'])}' required><label>Telefone</label><input name='telefone' value='{escape(cliente.get('telefone', ''))}'><label>Endereço</label><input name='endereco' value='{escape(cliente.get('endereco', cliente.get('cidade', '')))}'><label>Observações</label><input name='observacoes' value='{escape(cliente.get('observacoes', ''))}'><button type='submit'>Salvar alterações</button></form><form method='POST' action='/excluir_cliente' onsubmit='return confirm(\"Excluir este cliente?\")'><input type='hidden' name='id' value='{escape(cliente['id'])}'><button class='warning' type='submit'>Excluir cliente</button></form></div></details></td></tr>"
+        f"<tr><td><strong>{escape(cliente['nome'])}</strong></td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td><td>{orcamentos_do_cliente_html(cliente)}</td><td><details><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_cliente'><input type='hidden' name='id' value='{escape(cliente['id'])}'><label>Nome</label><input name='nome' value='{escape(cliente['nome'])}' required><label>Telefone</label><input name='telefone' value='{escape(cliente.get('telefone', ''))}'><label>Endereço</label><input name='endereco' value='{escape(cliente.get('endereco', cliente.get('cidade', '')))}'><label>Observações</label><input name='observacoes' value='{escape(cliente.get('observacoes', ''))}'><button type='submit'>Salvar alterações</button></form><form method='POST' action='/excluir_cliente' onsubmit='return confirm(\"Excluir este cliente?\")'><input type='hidden' name='id' value='{escape(cliente['id'])}'><button class='warning' type='submit'>Excluir cliente</button></form></div></details></td></tr>"
         for cliente in banco_clientes if cliente.get('ativo', True) and busca.casefold() in cliente.get('nome', '').casefold()
     ) or '<tr><td colspan="6" class="muted">Nenhum cliente cadastrado.</td></tr>'
 
     if not pode_acessar(usuario, '/clientes', escrever=True):
         linhas_leitura = ''.join(
-            f"<tr><td>{escape(cliente.get('nome', ''))}</td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td></tr>"
+            f"<tr><td><strong>{escape(cliente.get('nome', ''))}</strong></td><td>{escape(cliente.get('telefone', '-'))}</td><td>{escape(cliente.get('endereco', cliente.get('cidade', '-')))}</td><td>{escape(cliente.get('observacoes', '-'))}</td></tr>"
             for cliente in banco_clientes if cliente.get('ativo', True) and busca.casefold() in cliente.get('nome', '').casefold()
         ) or '<tr><td colspan="4" class="muted">Nenhum cliente cadastrado.</td></tr>'
         return pagina_base('/clientes', f"<h2>Clientes</h2><div class='busca-cadastro'><input type='search' data-filtro-local='#lista-clientes' value='{escape(busca)}' placeholder='Buscar por nome, telefone ou endereço'></div><div class='panel'><table id='lista-clientes'><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th></tr>{linhas_leitura}</table></div>", usuario)
@@ -1222,11 +1358,11 @@ def renderizar_clientes(usuario=None, busca=''):
     return pagina_base(
         "/clientes",
         f"""
-        <style>.acoes-menu {{ position:absolute; z-index:3; right:0; min-width:260px; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }}</style>
         <h2>Cadastro de clientes</h2>
         <div class="busca-cadastro"><input type="search" data-filtro-local="#lista-clientes" value="{escape(busca)}" placeholder="Buscar por nome, telefone ou endereço"></div>
         <div class="grid">
             <div class="panel">
+                <h3>Novo cliente</h3>
                 <form method="POST" action="/salvar_cliente">
                     <div class="linha">
                         <div><label>Nome</label><input type="text" name="nome" required></div>
@@ -1242,8 +1378,8 @@ def renderizar_clientes(usuario=None, busca=''):
             <div class="panel">
                 <h3>Lista de clientes</h3>
                 <table id="lista-clientes">
-                    <tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th><th>Orçamentos</th><th>Ações</th></tr>
-                    {linhas}
+                    <thead><tr><th>Nome</th><th>Telefone</th><th>Endereço</th><th>Observações</th><th>Orçamentos</th><th>Ações</th></tr></thead>
+                    <tbody>{linhas}</tbody>
                 </table>
             </div>
         </div>
@@ -1265,14 +1401,24 @@ def renderizar_materiais(usuario=None, busca=''):
         )
         return ''.join(opcoes)
 
+    todos_ativos = [item for item in banco_materiais if item.get('ativo', True)]
+    busca_norm = busca.casefold().strip()
     ativos = [
-        item for item in banco_materiais
-        if item.get('ativo', True) and busca.casefold() in item.get('nome', '').casefold()
+        item for item in todos_ativos
+        if not busca_norm or busca_norm in f"{item.get('codigo', '')} {item.get('nome', '')} {item.get('categoria', '')}".casefold()
     ]
+    categorias_unicas = sorted({str(item.get('categoria', '')).strip() for item in todos_ativos if str(item.get('categoria', '')).strip()}, key=lambda x: x.casefold())
+    opcoes_categoria_filtro = ''.join(f"<option value='{escape(cat)}'>{escape(cat)}</option>" for cat in categorias_unicas)
+    datalist_categorias = ''.join(f"<option value='{escape(cat)}'></option>" for cat in categorias_unicas)
+
     linhas = {'material': [], 'adicional': [], 'acabamento': [], 'servico': []}
-    for material in ativos:
+    for material in sorted(ativos, key=lambda m: (str(m.get('nome', '')).casefold(), str(m.get('codigo', '')).casefold())):
         unidade_atual = material.get('unidade', 'm²')
         tipo_atual = material.get('tipo', 'material')
+        categoria_atual = str(material.get('categoria', '') or '').strip()
+        preco_sort = float(material.get('preco_unitario', 0) or 0)
+        if preco_sort == 0 and float(material.get('preco_linear', 0) or 0) > 0:
+            preco_sort = float(material.get('preco_linear', 0) or 0)
         opcoes_unidade = ''.join(
             f"<option value='{unidade}' {'selected' if unidade_atual == unidade else ''}>{rotulo}</option>"
             for unidade, rotulo in [('m²', 'm²'), ('metro linear', 'Metro linear'), ('unidade', 'Unidade'), ('m² + linear', 'm² + metro linear')]
@@ -1281,125 +1427,310 @@ def renderizar_materiais(usuario=None, busca=''):
             f"<option value='{tipo}' {'selected' if tipo_atual == tipo else ''}>{rotulo}</option>"
             for tipo, rotulo in [('material', 'Material'), ('adicional', 'Adicional da peça'), ('acabamento', 'Acabamento'), ('servico', 'Serviço')]
         )
-        tipo_texto = {'adicional': 'Adicional', 'acabamento': 'Acabamento', 'servico': 'Serviço'}.get(tipo_atual, 'Material')
         tipo_key = tipo_atual if tipo_atual in linhas else 'material'
+        cat_badge = f"<span class='mat-cat-tag'>{escape(categoria_atual)}</span>" if categoria_atual else "<span class='muted'>-</span>"
+        nome_safe = escape(material.get('nome', ''))
+        codigo_safe = escape(material.get('codigo', ''))
         linhas[tipo_key].append(f"""
-            <tr><td>{tipo_texto}</td><td>{escape(material.get('codigo', ''))}</td><td>{escape(material.get('nome', ''))}</td>
-            <td>{escape(material.get('categoria', ''))}</td><td>{escape(unidade_atual)}</td><td>{preco_material_exibicao(material)}</td>
-            <td><details><summary>Ações</summary><div class='acoes-menu'>
-                <form method='POST' action='/alterar_material' class='form-editar-material'>
-                    <input type='hidden' name='id' value='{escape(material['id'])}'>
-                    <label>Tipo</label><select name='tipo'>{opcoes_tipo}</select>
-                    <label>Código</label><input name='codigo' value='{escape(material.get('codigo', ''))}' required>
-                    <label>Nome</label><input name='nome' value='{escape(material.get('nome', ''))}' required>
-                    <label>Categoria</label><input name='categoria' value='{escape(material.get('categoria', ''))}' required>
-                    <div class='edit-unidade-wrap'><label>Unidade</label><select name='unidade'>{opcoes_unidade}</select></div>
-                    <div class='edit-base-wrap' hidden>
-                        <label>Material base (usa o valor do m² dele)</label>
-                        <select name='material_base_id'>{opcoes_base(material.get('material_base_id', ''), incluir_peca=True)}</select>
-                    </div>
-                    <div class='so-simples'><label class='edit-preco-label'>Preço por m²/unidade principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='{float(material.get('preco_unitario', 0)):.2f}'></div>
-                    <div class='so-combinado' hidden>
-                        <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='{float(material.get('largura_m', 0)):.2f}'>
-                        <label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='{float(material.get('preco_linear', 0)):.2f}'>
-                    </div>
-                    <div class='edit-aux-wrap'><label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto' {'checked' if material.get('permite_auxiliar') else ''}> Permite acabamento auxiliar no orçamento</label></div>
-                    <button type='submit'>Salvar alterações</button>
-                </form>
-                <form method='POST' action='/excluir_material' onsubmit='return confirm(\"Excluir este cadastro?\")'>
-                    <input type='hidden' name='id' value='{escape(material['id'])}'><button class='warning' type='submit'>Excluir</button>
-                </form>
-            </div></details></td></tr>
+            <tr data-tipo='{tipo_key}' data-categoria='{escape(categoria_atual)}' data-nome='{nome_safe}' data-codigo='{codigo_safe}' data-preco='{preco_sort:.2f}'>
+                <td class='col-codigo'><span class='mat-codigo'>{codigo_safe or '-'}</span></td>
+                <td class='col-nome'><strong>{nome_safe}</strong></td>
+                <td class='col-cat'>{cat_badge}</td>
+                <td class='col-unid'><span class='mat-unid-tag'>{escape(unidade_atual)}</span></td>
+                <td class='col-preco'>{preco_material_exibicao(material)}</td>
+                <td class='col-acoes'><details data-titulo='{nome_safe}'><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'>
+                    <form method='POST' action='/alterar_material' class='form-editar-material'>
+                        <input type='hidden' name='id' value='{escape(material['id'])}'>
+                        <label>Tipo</label><select name='tipo'>{opcoes_tipo}</select>
+                        <div class='linha'><div><label>Código</label><input name='codigo' value='{codigo_safe}' required></div><div><label>Categoria</label><input name='categoria' list='lista-categorias-mat' value='{escape(categoria_atual)}' required></div></div>
+                        <label>Nome</label><input name='nome' value='{nome_safe}' required>
+                        <div class='edit-unidade-wrap'><label>Unidade</label><select name='unidade'>{opcoes_unidade}</select></div>
+                        <div class='edit-base-wrap' hidden>
+                            <label>Material base (usa o valor do m² dele)</label>
+                            <select name='material_base_id'>{opcoes_base(material.get('material_base_id', ''), incluir_peca=True)}</select>
+                        </div>
+                        <div class='so-simples'><label class='edit-preco-label'>Preço por m²/unidade principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='{float(material.get('preco_unitario', 0)):.2f}'></div>
+                        <div class='so-combinado' hidden>
+                            <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='{float(material.get('largura_m', 0)):.2f}'>
+                            <label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='{float(material.get('preco_linear', 0)):.2f}'>
+                        </div>
+                        <div class='edit-aux-wrap'><label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto;min-height:auto' {'checked' if material.get('permite_auxiliar') else ''}> Permite acabamento auxiliar no orçamento</label></div>
+                        <button type='submit'>Salvar alterações</button>
+                    </form>
+                    <form method='POST' action='/excluir_material' onsubmit='return confirm(\"Excluir este cadastro?\")'>
+                        <input type='hidden' name='id' value='{escape(material['id'])}'><button class='warning' type='submit'>Excluir cadastro</button>
+                    </form>
+                </div></details></td>
+            </tr>
         """)
-    def tabela_tipo(chave, titulo, detalhe):
-        linhas_tipo = ''.join(linhas[chave]) or '<tr><td colspan="7" class="muted">Nenhum cadastro neste grupo.</td></tr>'
-        return f"<section class='grupo-cadastro grupo-{chave}'><header><span>{titulo}</span><small>{detalhe}</small></header><table><tr><th>Tipo</th><th>Código</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th>Preço</th><th>Ações</th></tr>{linhas_tipo}</table></section>"
+
+    contagens = {k: len(v) for k, v in linhas.items()}
+    total_ativos = sum(contagens.values())
+
+    def tabela_tipo(chave, titulo, detalhe, aberto_inicial=True):
+        linhas_tipo = ''.join(linhas[chave]) or '<tr class="linha-vazia"><td colspan="6" class="muted">Nenhum cadastro neste grupo.</td></tr>'
+        classe_fechado = '' if aberto_inicial else ' recolhido'
+        return f"""
+            <section class='grupo-cadastro grupo-{chave}{classe_fechado}' data-grupo='{chave}'>
+                <button type='button' class='grupo-header-btn' aria-expanded='{'true' if aberto_inicial else 'false'}'>
+                    <span class='grupo-header-esq'>
+                        <span class='grupo-dot'></span>
+                        <span class='grupo-titulo'>{titulo}</span>
+                        <span class='grupo-contagem' data-contagem-grupo='{chave}'>{contagens[chave]}</span>
+                        <small class='grupo-detalhe'>{detalhe}</small>
+                    </span>
+                    <svg class='grupo-chevron' viewBox='0 0 24 24' aria-hidden='true'><polyline points='6 9 12 15 18 9'/></svg>
+                </button>
+                <div class='grupo-corpo'>
+                    <table>
+                        <thead><tr><th class='col-codigo'>Código</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th class='col-preco'>Preço</th><th class='col-acoes'>Ações</th></tr></thead>
+                        <tbody>{linhas_tipo}</tbody>
+                    </table>
+                </div>
+            </section>
+        """
 
     if not pode_acessar(usuario, '/materiais', escrever=True):
         linhas_leitura = ''.join(
-            f"<tr><td>{escape(item.get('codigo', ''))}</td><td>{escape(item.get('nome', ''))}</td><td>{escape(item.get('categoria', ''))}</td><td>{escape(item.get('unidade', 'm²'))}</td><td>{preco_material_exibicao(item)}</td></tr>"
-            for item in ativos
+            f"<tr><td class='col-codigo'><span class='mat-codigo'>{escape(item.get('codigo', '') or '-')}</span></td><td><strong>{escape(item.get('nome', ''))}</strong></td><td><span class='mat-cat-tag'>{escape(item.get('categoria', '') or '-')}</span></td><td><span class='mat-unid-tag'>{escape(item.get('unidade', 'm²'))}</span></td><td class='col-preco'>{preco_material_exibicao(item)}</td></tr>"
+            for item in sorted(ativos, key=lambda m: str(m.get('nome', '')).casefold())
         ) or '<tr><td colspan="5" class="muted">Nenhum material cadastrado.</td></tr>'
-        return pagina_base('/materiais', f"<h2>Materiais</h2><div class='busca-cadastro'><input type='search' data-filtro-local='#lista-materiais' value='{escape(busca)}' placeholder='Buscar por código, nome ou categoria'></div><div class='panel'><table id='lista-materiais'><tr><th>Código</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th>Preço</th></tr>{linhas_leitura}</table></div>", usuario)
+        return pagina_base('/materiais', f"<h2>Materiais</h2><div class='busca-cadastro'><input type='search' data-filtro-local='#lista-materiais' value='{escape(busca)}' placeholder='Buscar por código, nome ou categoria'></div><div class='panel'><table id='lista-materiais'><thead><tr><th>Código</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th style='text-align:right'>Preço</th></tr></thead><tbody>{linhas_leitura}</tbody></table></div>", usuario)
 
     opcoes_unidade_novo = ''.join(
         f"<option value='{unidade}'>{rotulo}</option>"
         for unidade, rotulo in [('m²', 'Metro quadrado (m²)'), ('metro linear', 'Metro linear (m)'), ('unidade', 'Unidade'), ('m² + linear', 'm² + metro linear')]
     )
+    abrir_novo_inicial = total_ativos == 0
     return pagina_base('/materiais', f"""
         <style>
-            .materiais-layout {{ display:grid; grid-template-columns:minmax(320px,.85fr) minmax(500px,1.5fr); gap:18px; align-items:start; }}
-            .cadastro-form {{ padding:20px; border-top:4px solid var(--green); }}
-            .cadastro-form h3 {{ margin:0 0 16px; }}
-            .grupo-cadastro {{ margin-bottom:16px; overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#fff; }}
-            .grupo-cadastro header {{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; background:#edf3ef; border-bottom:1px solid var(--line); }}
-            .grupo-cadastro header span {{ font-weight:700; }} .grupo-cadastro header small {{ color:var(--muted); }}
-            .grupo-adicional header {{ background:#e9f4ee; }}
-            .grupo-acabamento header {{ background:#fff3e2; }} .grupo-servico header {{ background:#eaf2f8; }}
-            .grupo-cadastro table {{ margin:0; }}
-            .tipo-cadastro {{ display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:8px 0 16px; padding:5px; border:1px solid var(--line); border-radius:8px; background:#f3f6f4; }}
-            .tipo-cadastro label {{ display:flex; align-items:center; justify-content:center; gap:5px; margin:0; padding:9px 6px; border-radius:6px; text-align:center; cursor:pointer; font-weight:700; font-size:12.5px; }}
+            .mat-topo {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }}
+            .mat-topo h2 {{ margin:0; }}
+            .mat-topo small {{ display:block; margin-top:3px; color:var(--muted); font-size:13px; }}
+            .btn-novo-material {{ width:auto; display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:650; }}
+            .btn-novo-material svg {{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }}
+
+            .mat-novo-panel {{ margin-bottom:18px; padding:20px; border:1px solid #cfe0d7; border-top:3px solid var(--green); border-radius:12px; background:#fff; box-shadow:0 6px 20px #1d342810; }}
+            .mat-novo-panel[hidden] {{ display:none !important; }}
+            .mat-novo-head {{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }}
+            .mat-novo-head h3 {{ margin:0; }}
+            .btn-fechar-novo {{ width:auto; min-height:32px; padding:4px 12px; border:1px solid #d5e0da; border-radius:8px; background:#f6f9f7; color:#4b5d55; font-size:12.5px; font-weight:600; }}
+            .btn-fechar-novo:hover {{ background:#e8efeb; color:var(--ink); box-shadow:none; }}
+
+            .mat-barra-filtros {{ display:grid; gap:12px; margin-bottom:16px; padding:14px 16px; border:1px solid #e1e8e4; border-radius:12px; background:#fff; box-shadow:0 2px 10px #1d342806; }}
+            .mat-abas-tipo {{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:4px; border:1px solid #dde6e1; border-radius:10px; background:#f4f7f5; width:fit-content; max-width:100%; }}
+            .mat-tab-btn {{ width:auto; min-height:34px; display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border:0; border-radius:7px; background:transparent; color:#55665f; font-size:12.5px; font-weight:600; cursor:pointer; transition:background .15s ease, color .15s ease, box-shadow .15s ease; white-space:nowrap; }}
+            .mat-tab-btn:hover:not(.ativo) {{ background:#e7efea; color:var(--ink); box-shadow:none; }}
+            .mat-tab-btn.ativo {{ background:#fff; color:var(--green-dark); box-shadow:0 1px 3px #15251e1c; }}
+            .mat-tab-count {{ display:inline-block; padding:1px 7px; border-radius:6px; background:#e7ece9; color:#55665f; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; }}
+            .mat-tab-btn.ativo .mat-tab-count {{ background:var(--green-soft); color:var(--green-dark); }}
+            .mat-tab-dot {{ width:8px; height:8px; border-radius:50%; flex:none; }}
+            .mat-tab-dot.material {{ background:#276b58; }}
+            .mat-tab-dot.adicional {{ background:#2f8f6b; }}
+            .mat-tab-dot.acabamento {{ background:#b77936; }}
+            .mat-tab-dot.servico {{ background:#3b7ea1; }}
+
+            .mat-controles-linha {{ display:grid; grid-template-columns:minmax(220px,1.5fr) minmax(170px,.85fr) minmax(160px,.75fr) auto; gap:10px; align-items:center; }}
+            .mat-busca-wrap {{ position:relative; }}
+            .mat-busca-wrap svg {{ position:absolute; left:12px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:#778882; pointer-events:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+            .mat-busca-wrap input {{ padding-left:36px; min-height:38px; font-size:13.5px; }}
+            .mat-controles-linha select {{ min-height:38px; font-size:13px; }}
+            .mat-acoes-grupos {{ display:inline-flex; gap:6px; }}
+            .btn-mini-ctrl {{ width:auto; min-height:38px; display:inline-flex; align-items:center; gap:5px; padding:0 11px; border:1px solid #d5e0da; border-radius:8px; background:#f7faf8; color:#455850; font-size:12px; font-weight:600; white-space:nowrap; }}
+            .btn-mini-ctrl svg {{ width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+            .btn-mini-ctrl:hover {{ background:#e8f1ec; border-color:#b7ccc1; color:var(--green-dark); box-shadow:none; }}
+            .mat-status-filtro {{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:#64756e; }}
+            .mat-limpar-filtro {{ width:auto; min-height:26px; padding:2px 9px; border:1px solid #d5e0da; border-radius:6px; background:#fff; color:#4a5d55; font-size:11.5px; font-weight:600; }}
+            .mat-limpar-filtro:hover {{ background:#edf3f0; box-shadow:none; }}
+
+            .grupo-cadastro {{ margin-bottom:14px; overflow:hidden; border:1px solid #dde6e1; border-radius:12px; background:#fff; box-shadow:0 2px 10px #1d342806; }}
+            .grupo-cadastro[hidden] {{ display:none !important; }}
+            .grupo-header-btn {{ width:100%; min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 16px; border:0; border-bottom:1px solid #e3ebe6; border-radius:0; background:#f2f6f4; color:var(--ink); text-align:left; cursor:pointer; transition:background .15s ease; }}
+            .grupo-header-btn:hover {{ background:#e9f1ec; box-shadow:none; }}
+            .grupo-cadastro.recolhido .grupo-header-btn {{ border-bottom-color:transparent; }}
+            .grupo-cadastro.recolhido .grupo-corpo {{ display:none; }}
+            .grupo-header-esq {{ display:flex; flex-wrap:wrap; align-items:center; gap:9px; }}
+            .grupo-dot {{ width:10px; height:10px; border-radius:50%; background:var(--green); flex:none; }}
+            .grupo-adicional .grupo-header-btn {{ background:#edf7f2; }}
+            .grupo-adicional .grupo-header-btn:hover {{ background:#e2f2ea; }}
+            .grupo-adicional .grupo-dot {{ background:#2f8f6b; }}
+            .grupo-acabamento .grupo-header-btn {{ background:#fdf5e7; }}
+            .grupo-acabamento .grupo-header-btn:hover {{ background:#f9ebd3; }}
+            .grupo-acabamento .grupo-dot {{ background:#b77936; }}
+            .grupo-servico .grupo-header-btn {{ background:#eef4f9; }}
+            .grupo-servico .grupo-header-btn:hover {{ background:#e3edf5; }}
+            .grupo-servico .grupo-dot {{ background:#3b7ea1; }}
+            .grupo-titulo {{ font-size:14.5px; font-weight:700; color:var(--ink); }}
+            .grupo-contagem {{ display:inline-block; padding:1px 8px; border-radius:6px; background:#ffffffcc; border:1px solid #d5e0da; color:#2b473e; font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums; }}
+            .grupo-detalhe {{ color:var(--muted); font-size:12px; font-weight:500; }}
+            .grupo-chevron {{ width:17px; height:17px; flex:none; fill:none; stroke:#556860; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s ease; }}
+            .grupo-cadastro.recolhido .grupo-chevron {{ transform:rotate(-90deg); }}
+            .grupo-corpo {{ overflow-x:auto; }}
+            .grupo-cadastro table {{ margin:0; min-width:600px; }}
+            .grupo-cadastro th {{ background:#fafcfb; padding:10px 14px; }}
+            .grupo-cadastro td {{ padding:10px 14px; vertical-align:middle; }}
+            .col-codigo {{ width:100px; }}
+            .mat-codigo {{ display:inline-block; padding:2px 7px; border-radius:6px; background:#f2f5f4; border:1px solid #e1e8e4; color:#455751; font-family:var(--font-mono); font-size:11.5px; font-weight:600; }}
+            .mat-cat-tag {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#f1f5f3; color:#4d6159; font-size:11.5px; font-weight:600; }}
+            .mat-unid-tag {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#f7f9f8; border:1px solid #e2e9e5; color:#5a6b64; font-size:11.5px; font-weight:500; white-space:nowrap; }}
+            .col-preco {{ text-align:right !important; font-variant-numeric:tabular-nums; font-weight:700; color:var(--green-dark); white-space:nowrap; }}
+            .col-acoes {{ width:108px; text-align:right !important; }}
+            .mat-sem-resultados {{ padding:28px 16px; text-align:center; border:1px dashed #cdd9d3; border-radius:12px; background:#fff; color:var(--muted); }}
+            .mat-sem-resultados[hidden] {{ display:none !important; }}
+
+            .tipo-cadastro {{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0 14px; padding:4px; border:1px solid var(--line); border-radius:9px; background:#f3f6f4; }}
+            .tipo-cadastro label {{ display:flex; align-items:center; justify-content:center; gap:6px; margin:0; padding:8px 6px; border-radius:6px; text-align:center; cursor:pointer; font-weight:600; font-size:12.5px; color:#52645c; transition:background .15s ease, color .15s ease, box-shadow .15s ease; }}
+            .tipo-cadastro label:has(input:checked) {{ background:#fff; color:var(--green-dark); box-shadow:0 1px 3px #15251e18; }}
             .tipo-cadastro input {{ width:auto; margin:0; min-height:auto; }}
-            .campos-tipo {{ padding:14px; margin:12px 0; border-radius:7px; background:#f7f9f8; border-left:4px solid var(--green); display:grid; gap:10px; }}
+            .campos-tipo {{ padding:14px; margin:12px 0; border-radius:8px; background:#f7f9f8; border-left:4px solid var(--green); display:grid; gap:10px; }}
             .campos-tipo[hidden], [hidden] {{ display:none !important; }}
             .campos-adicional {{ border-left-color:#2f8f6b; background:#f1f9f5; }}
-            .campos-acabamento {{ border-left-color:var(--amber); background:#fff9ef; }} .campos-servico {{ border-left-color:#3b7ea1; background:#f1f7fb; }}
-            .acoes-menu {{ position:absolute; z-index:3; right:0; min-width:280px; max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} .grupo-cadastro .acoes-menu {{ position:fixed; z-index:50; top:12vh; right:20px; width:min(420px, calc(100vw - 32px)); max-height:76vh; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }}
-            @media(max-width:1000px) {{ .materiais-layout {{ grid-template-columns:1fr; }} }}
+            .campos-acabamento {{ border-left-color:var(--amber); background:#fff9ef; }}
+            .campos-servico {{ border-left-color:#3b7ea1; background:#f1f7fb; }}
+            @media(max-width:960px) {{
+                .mat-controles-linha {{ grid-template-columns:1fr 1fr; }}
+                .mat-busca-wrap {{ grid-column:1 / -1; }}
+                .mat-acoes-grupos {{ grid-column:1 / -1; justify-content:flex-end; }}
+                .tipo-cadastro {{ grid-template-columns:repeat(2,1fr); }}
+            }}
         </style>
-        <h2>Cadastro de materiais e acabamentos</h2>
-        <div class='busca-cadastro'><input type='search' data-filtro-local='.grupo-cadastro table' value='{escape(busca)}' placeholder='Buscar por código, nome ou categoria'></div>
-        <div class='materiais-layout'><div class='panel cadastro-form'><h3>Novo cadastro</h3><form method='POST' action='/salvar_material' id='form-novo-material'>
-            <label>Tipo de cadastro</label>
-            <div class='tipo-cadastro'>
-                <label><input type='radio' name='tipo' value='material' checked>Material</label>
-                <label><input type='radio' name='tipo' value='adicional'>Adicional da peça</label>
-                <label><input type='radio' name='tipo' value='acabamento'>Acabamento</label>
-                <label><input type='radio' name='tipo' value='servico'>Serviço</label>
+        <datalist id='lista-categorias-mat'>{datalist_categorias}</datalist>
+        <div class='mat-topo'>
+            <div>
+                <h2>Materiais, adicionais e acabamentos</h2>
+                <small>{total_ativos} cadastro(s) ativo(s) organizados por tipo e categoria</small>
             </div>
-            <div class='linha'><div><label>Código</label><input name='codigo' required></div><div><label>Nome</label><input name='nome' required></div></div>
-            <div><label>Categoria</label><input name='categoria' required></div>
-            <div class='campos-tipo campos-material'>
-                <h4>Material (Pedra / Chapa)</h4>
-                <label>Unidade de cobrança</label><input value='Metro quadrado (m²)' readonly><input type='hidden' name='unidade_material' value='m²'>
-                <label>Preço por m²</label><input type='number' min='0' step='0.01' name='preco_material' value='0'>
+            <button type='button' class='btn-novo-material' id='btn-toggle-novo-material' aria-expanded='{'true' if abrir_novo_inicial else 'false'}'>
+                <svg viewBox='0 0 24 24' aria-hidden='true'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>
+                <span>Novo cadastro</span>
+            </button>
+        </div>
+
+        <div class='mat-novo-panel' id='painel-novo-material' {'hidden' if not abrir_novo_inicial else ''}>
+            <div class='mat-novo-head'>
+                <h3>Novo cadastro</h3>
+                <button type='button' class='btn-fechar-novo' id='btn-fechar-novo-material'>Fechar</button>
             </div>
-            <div class='campos-tipo campos-adicional' hidden>
-                <h4>Adicional da peça (Saia, Frontão, Cuba, Rodopia)</h4>
-                <label>Unidade de cobrança</label><select name='unidade_adicional'>{opcoes_unidade_novo}</select>
-                <div class='adicional-base-wrap'>
-                    <label>Cobrança do m²</label>
-                    <select name='material_base_adicional'>{opcoes_base('__peca__', incluir_peca=True)}</select>
+            <form method='POST' action='/salvar_material' id='form-novo-material'>
+                <label>Tipo de cadastro</label>
+                <div class='tipo-cadastro'>
+                    <label><input type='radio' name='tipo' value='material' checked>Material</label>
+                    <label><input type='radio' name='tipo' value='adicional'>Adicional da peça</label>
+                    <label><input type='radio' name='tipo' value='acabamento'>Acabamento</label>
+                    <label><input type='radio' name='tipo' value='servico'>Serviço</label>
                 </div>
-                <div class='adicional-preco-wrap' hidden>
-                    <label class='adicional-preco-label'>Preço</label>
-                    <input type='number' min='0' step='0.01' name='preco_adicional' value='0'>
+                <div class='linha'>
+                    <div><label>Código</label><input name='codigo' placeholder='Ex.: GR-01' required></div>
+                    <div><label>Nome</label><input name='nome' placeholder='Ex.: Granito Preto São Gabriel' required></div>
+                    <div><label>Categoria</label><input name='categoria' list='lista-categorias-mat' placeholder='Ex.: Granitos, Mármores...' required></div>
                 </div>
-                <div class='adicional-combinado-wrap' hidden>
-                    <label>Largura da faixa (m) - ex.: 0,05 ou 0,10</label><input type='number' min='0' step='0.01' name='largura_adicional' value='0.10'>
-                    <label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear_adicional' value='0'>
+                <div class='campos-tipo campos-material'>
+                    <h4>Material (Pedra / Chapa)</h4>
+                    <div class='linha'>
+                        <div><label>Unidade de cobrança</label><input value='Metro quadrado (m²)' readonly><input type='hidden' name='unidade_material' value='m²'></div>
+                        <div><label>Preço por m²</label><input type='number' min='0' step='0.01' name='preco_material' value='0'></div>
+                    </div>
+                </div>
+                <div class='campos-tipo campos-adicional' hidden>
+                    <h4>Adicional da peça (Saia, Frontão, Cuba, Rodopia)</h4>
+                    <div class='linha'>
+                        <div><label>Unidade de cobrança</label><select name='unidade_adicional'>{opcoes_unidade_novo}</select></div>
+                        <div class='adicional-base-wrap'><label>Cobrança do m²</label><select name='material_base_adicional'>{opcoes_base('__peca__', incluir_peca=True)}</select></div>
+                        <div class='adicional-preco-wrap' hidden><label class='adicional-preco-label'>Preço</label><input type='number' min='0' step='0.01' name='preco_adicional' value='0'></div>
+                    </div>
+                    <div class='adicional-combinado-wrap linha' hidden>
+                        <div><label>Largura da faixa (m) - ex.: 0,05 ou 0,10</label><input type='number' min='0' step='0.01' name='largura_adicional' value='0.10'></div>
+                        <div><label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear_adicional' value='0'></div>
+                    </div>
+                </div>
+                <div class='campos-tipo campos-acabamento' hidden>
+                    <h4>Acabamento</h4>
+                    <div class='linha'>
+                        <div><label>Unidade de cobrança</label><select name='unidade_acabamento'>{opcoes_unidade_novo}</select></div>
+                        <div class='so-simples'><label>Preço principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='0'></div>
+                    </div>
+                    <div class='so-combinado linha' hidden>
+                        <div><label>Material base (usa o valor do m² dele)</label><select name='material_base_id'>{opcoes_base()}</select></div>
+                        <div><label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='0'></div>
+                        <div><label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='0'></div>
+                    </div>
+                    <label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto;min-height:auto'> Permite acabamento auxiliar no orçamento (botão "+ Outro acabamento")</label>
+                </div>
+                <div class='campos-tipo campos-servico' hidden>
+                    <h4>Serviço</h4>
+                    <div class='linha'>
+                        <div><label>Unidade de cobrança</label><select name='unidade_servico'>{opcoes_unidade_novo}</select></div>
+                        <div><label>Preço do serviço</label><input type='number' min='0' step='0.01' name='preco_servico' value='0'></div>
+                    </div>
+                </div>
+                <div><button type='submit' style='width:auto;padding:0 24px;'>Salvar cadastro</button></div>
+            </form>
+        </div>
+
+        <div class='mat-barra-filtros'>
+            <div class='mat-abas-tipo' role='tablist' aria-label='Filtrar por tipo'>
+                <button type='button' class='mat-tab-btn ativo' data-filtro-tipo='todos' role='tab' aria-selected='true'>Todos <span class='mat-tab-count' data-count-tipo='todos'>{total_ativos}</span></button>
+                <button type='button' class='mat-tab-btn' data-filtro-tipo='material' role='tab' aria-selected='false'><span class='mat-tab-dot material'></span>Materiais <span class='mat-tab-count' data-count-tipo='material'>{contagens['material']}</span></button>
+                <button type='button' class='mat-tab-btn' data-filtro-tipo='adicional' role='tab' aria-selected='false'><span class='mat-tab-dot adicional'></span>Adicionais <span class='mat-tab-count' data-count-tipo='adicional'>{contagens['adicional']}</span></button>
+                <button type='button' class='mat-tab-btn' data-filtro-tipo='acabamento' role='tab' aria-selected='false'><span class='mat-tab-dot acabamento'></span>Acabamentos <span class='mat-tab-count' data-count-tipo='acabamento'>{contagens['acabamento']}</span></button>
+                <button type='button' class='mat-tab-btn' data-filtro-tipo='servico' role='tab' aria-selected='false'><span class='mat-tab-dot servico'></span>Serviços <span class='mat-tab-count' data-count-tipo='servico'>{contagens['servico']}</span></button>
+            </div>
+            <div class='mat-controles-linha'>
+                <div class='mat-busca-wrap'>
+                    <svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>
+                    <input type='search' id='busca-materiais' value='{escape(busca)}' placeholder='Buscar por nome, código ou categoria...'>
+                </div>
+                <select id='filtro-categoria-materiais' aria-label='Filtrar por categoria'>
+                    <option value=''>Todas as categorias</option>
+                    {opcoes_categoria_filtro}
+                </select>
+                <select id='ordem-materiais' aria-label='Ordenar cadastros'>
+                    <option value='nome'>Ordenar: Nome A–Z</option>
+                    <option value='codigo'>Ordenar: Código</option>
+                    <option value='preco-asc'>Ordenar: Menor preço</option>
+                    <option value='preco-desc'>Ordenar: Maior preço</option>
+                </select>
+                <div class='mat-acoes-grupos'>
+                    <button type='button' class='btn-mini-ctrl' id='btn-recolher-grupos' title='Recolher todos os grupos'>
+                        <svg viewBox='0 0 24 24' aria-hidden='true'><polyline points='7 15 12 10 17 15'/></svg>Recolher
+                    </button>
+                    <button type='button' class='btn-mini-ctrl' id='btn-expandir-grupos' title='Expandir todos os grupos'>
+                        <svg viewBox='0 0 24 24' aria-hidden='true'><polyline points='7 9 12 14 17 9'/></svg>Expandir
+                    </button>
                 </div>
             </div>
-            <div class='campos-tipo campos-acabamento' hidden>
-                <h4>Acabamento</h4>
-                <label>Unidade de cobrança</label><select name='unidade_acabamento'>{opcoes_unidade_novo}</select>
-                <div class='so-simples'><label>Preço principal</label><input type='number' min='0' step='0.01' name='preco_unitario' value='0'></div>
-                <div class='so-combinado' hidden>
-                    <label>Material base (usa o valor do m² dele)</label><select name='material_base_id'>{opcoes_base()}</select>
-                    <label>Largura da faixa (m) - ex.: 0,10</label><input type='number' min='0' step='0.01' name='largura_m' value='0'>
-                    <div><label>Preço por metro linear</label><input type='number' min='0' step='0.01' name='preco_linear' value='0'></div>
-                </div>
-                <label><input type='checkbox' name='permite_auxiliar' value='1' style='width:auto;min-height:auto'> Permite acabamento auxiliar no orçamento (botão "+ Outro acabamento")</label>
+            <div class='mat-status-filtro'>
+                <span id='resumo-filtro-materiais'>{total_ativos} cadastro(s) exibido(s)</span>
+                <button type='button' class='mat-limpar-filtro' id='btn-limpar-filtro-materiais' hidden>Limpar filtros</button>
             </div>
-            <div class='campos-tipo campos-servico' hidden>
-                <h4>Serviço</h4>
-                <label>Unidade de cobrança</label><select name='unidade_servico'>{opcoes_unidade_novo}</select>
-                <label>Preço do serviço</label><input type='number' min='0' step='0.01' name='preco_servico' value='0'>
-            </div>
-            <button type='submit'>Salvar cadastro</button>
-        </form></div><div><h3>Cadastros existentes</h3>{tabela_tipo('material', 'Materiais', 'Pedras e chapas')}{tabela_tipo('adicional', 'Adicionais da peça', 'Saias, frontões, rodopias, cubas e itens extras')}{tabela_tipo('acabamento', 'Acabamentos', 'Perfis, 45° e polimentos')}{tabela_tipo('servico', 'Serviços', 'Serviços adicionais')}</div></div>
+        </div>
+
+        <div id='grupos-materiais'>
+            {tabela_tipo('material', 'Materiais', 'Pedras e chapas', aberto_inicial=True)}
+            {tabela_tipo('adicional', 'Adicionais da peça', 'Saias, frontões, rodopias, cubas e itens extras', aberto_inicial=(total_ativos <= 25))}
+            {tabela_tipo('acabamento', 'Acabamentos', 'Perfis, 45° e polimentos', aberto_inicial=(total_ativos <= 25))}
+            {tabela_tipo('servico', 'Serviços', 'Serviços adicionais', aberto_inicial=(total_ativos <= 25))}
+        </div>
+        <div class='mat-sem-resultados' id='mat-sem-resultados' hidden>Nenhum material encontrado para os filtros aplicados.</div>
+
         <script>
             (() => {{
+                const normalizar = txt => String(txt || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
+
+                // Toggle do painel de novo cadastro
+                const painelNovo = document.getElementById('painel-novo-material');
+                const btnToggleNovo = document.getElementById('btn-toggle-novo-material');
+                const btnFecharNovo = document.getElementById('btn-fechar-novo-material');
+                const definirPainelNovo = abrir => {{
+                    if (!painelNovo) return;
+                    painelNovo.hidden = !abrir;
+                    if (btnToggleNovo) btnToggleNovo.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+                    if (abrir) painelNovo.querySelector('input[name="codigo"]')?.focus();
+                }};
+                btnToggleNovo?.addEventListener('click', () => definirPainelNovo(painelNovo.hidden));
+                btnFecharNovo?.addEventListener('click', () => definirPainelNovo(false));
+
+                // Lógica condicional dos formulários de cadastro e edição
                 const alternarNovo = form => {{
                     const tipo = form.querySelector('[name="tipo"]:checked')?.value || 'material';
                     form.querySelectorAll('.campos-tipo').forEach(e => e.hidden = !e.classList.contains(`campos-${{tipo}}`));
@@ -1497,6 +1828,117 @@ def renderizar_materiais(usuario=None, busca=''):
                     form.addEventListener('change', () => alternarEdicao(form));
                     alternarEdicao(form);
                 }});
+
+                // Recolher/expandir grupos
+                const grupos = [...document.querySelectorAll('.grupo-cadastro')];
+                const definirGrupo = (grupo, recolher) => {{
+                    grupo.classList.toggle('recolhido', recolher);
+                    grupo.querySelector('.grupo-header-btn')?.setAttribute('aria-expanded', recolher ? 'false' : 'true');
+                }};
+                grupos.forEach(grupo => {{
+                    grupo.querySelector('.grupo-header-btn')?.addEventListener('click', () => {{
+                        definirGrupo(grupo, !grupo.classList.contains('recolhido'));
+                    }});
+                }});
+                document.getElementById('btn-recolher-grupos')?.addEventListener('click', () => grupos.forEach(g => definirGrupo(g, true)));
+                document.getElementById('btn-expandir-grupos')?.addEventListener('click', () => grupos.forEach(g => definirGrupo(g, false)));
+
+                // Abas, busca sem acentos, filtro de categoria e ordenação
+                let tipoAtivo = 'todos';
+                const campoBusca = document.getElementById('busca-materiais');
+                const selectCategoria = document.getElementById('filtro-categoria-materiais');
+                const selectOrdem = document.getElementById('ordem-materiais');
+                const resumoFiltro = document.getElementById('resumo-filtro-materiais');
+                const btnLimpar = document.getElementById('btn-limpar-filtro-materiais');
+                const semResultados = document.getElementById('mat-sem-resultados');
+                const tabsTipo = [...document.querySelectorAll('.mat-tab-btn')];
+
+                const aplicarFiltros = () => {{
+                    const termo = normalizar(campoBusca?.value || '');
+                    const categoria = selectCategoria?.value || '';
+                    const ordem = selectOrdem?.value || 'nome';
+                    const temFiltroTexto = termo !== '' || categoria !== '';
+                    let totalVisivel = 0;
+
+                    grupos.forEach(grupo => {{
+                        const chave = grupo.dataset.grupo;
+                        const tbody = grupo.querySelector('tbody');
+                        const linhas = [...tbody.querySelectorAll('tr[data-tipo]')];
+                        const linhaVazia = tbody.querySelector('.linha-vazia');
+
+                        linhas.sort((a, b) => {{
+                            if (ordem === 'codigo') return normalizar(a.dataset.codigo).localeCompare(normalizar(b.dataset.codigo), 'pt-BR', {{ numeric: true }});
+                            if (ordem === 'preco-asc') return (Number(a.dataset.preco) || 0) - (Number(b.dataset.preco) || 0);
+                            if (ordem === 'preco-desc') return (Number(b.dataset.preco) || 0) - (Number(a.dataset.preco) || 0);
+                            return normalizar(a.dataset.nome).localeCompare(normalizar(b.dataset.nome), 'pt-BR');
+                        }}).forEach(tr => tbody.appendChild(tr));
+
+                        let visiveisGrupo = 0;
+                        linhas.forEach(tr => {{
+                            const bateCat = !categoria || tr.dataset.categoria === categoria;
+                            const textoLinha = normalizar(`${{tr.dataset.codigo}} ${{tr.dataset.nome}} ${{tr.dataset.categoria}} ${{tr.querySelector('.col-unid')?.textContent || ''}}`);
+                            const bateBusca = !termo || textoLinha.includes(termo);
+                            const mostrar = bateCat && bateBusca;
+                            tr.hidden = !mostrar;
+                            if (mostrar) visiveisGrupo++;
+                        }});
+
+                        if (linhaVazia) linhaVazia.hidden = visiveisGrupo > 0 || linhas.length > 0;
+                        const badgeContagem = grupo.querySelector(`[data-contagem-grupo="${{chave}}"]`);
+                        if (badgeContagem) badgeContagem.textContent = visiveisGrupo;
+
+                        const tabCount = document.querySelector(`[data-count-tipo="${{chave}}"]`);
+                        if (tabCount) tabCount.textContent = visiveisGrupo;
+
+                        const mostrarGrupo = (tipoAtivo === 'todos' || tipoAtivo === chave) && (!temFiltroTexto || visiveisGrupo > 0 || tipoAtivo === chave);
+                        grupo.hidden = !mostrarGrupo;
+                        if (mostrarGrupo) {{
+                            totalVisivel += visiveisGrupo;
+                            if (tipoAtivo === chave || (temFiltroTexto && visiveisGrupo > 0)) {{
+                                definirGrupo(grupo, false);
+                            }}
+                        }}
+                    }});
+
+                    const countTodos = document.querySelector('[data-count-tipo="todos"]');
+                    if (countTodos) {{
+                        const somaGeral = grupos.reduce((acc, g) => acc + [...g.querySelectorAll('tr[data-tipo]')].filter(tr => !tr.hidden).length, 0);
+                        countTodos.textContent = somaGeral;
+                    }}
+
+                    if (resumoFiltro) {{
+                        resumoFiltro.textContent = totalVisivel === 1 ? '1 cadastro exibido' : `${{totalVisivel}} cadastros exibidos`;
+                    }}
+                    if (btnLimpar) btnLimpar.hidden = !temFiltroTexto && tipoAtivo === 'todos';
+                    if (semResultados) semResultados.hidden = totalVisivel > 0;
+                }};
+
+                tabsTipo.forEach(tab => tab.addEventListener('click', () => {{
+                    tipoAtivo = tab.dataset.filtroTipo || 'todos';
+                    tabsTipo.forEach(t => {{
+                        const ativo = t === tab;
+                        t.classList.toggle('ativo', ativo);
+                        t.setAttribute('aria-selected', ativo ? 'true' : 'false');
+                    }});
+                    aplicarFiltros();
+                }}));
+
+                campoBusca?.addEventListener('input', aplicarFiltros);
+                selectCategoria?.addEventListener('change', aplicarFiltros);
+                selectOrdem?.addEventListener('change', aplicarFiltros);
+                btnLimpar?.addEventListener('click', () => {{
+                    tipoAtivo = 'todos';
+                    if (campoBusca) campoBusca.value = '';
+                    if (selectCategoria) selectCategoria.value = '';
+                    tabsTipo.forEach(t => {{
+                        const ativo = t.dataset.filtroTipo === 'todos';
+                        t.classList.toggle('ativo', ativo);
+                        t.setAttribute('aria-selected', ativo ? 'true' : 'false');
+                    }});
+                    aplicarFiltros();
+                }});
+
+                aplicarFiltros();
             }})();
         </script>
     """, usuario)
@@ -1557,12 +1999,12 @@ def renderizar_historico(usuario=None, ordem='recentes'):
         detalhe_margem = f"<br><small class='margem-valor'>+{moeda(valor_gordura_hist)}</small>" if gordura_pct > 0 and valor_gordura_hist > 0 else ''
         celula_margem = f"<span class='{classe_margem}'>{gordura_txt}</span>{detalhe_margem}"
         linhas.append(f"""
-            <tr><td>{escape(orcamento['cliente_nome'])}</td><td>{numero}{revisao}</td><td>{escape(orcamento.get('material_nome', '-'))}</td>
-            <td>{len(orcamento.get('itens', [])) or 1}</td><td>{moeda(orcamento['valor_total'])}</td>
+            <tr><td><strong>{escape(orcamento['cliente_nome'])}</strong></td><td style='font-family:var(--font-mono);font-size:12px;'>{numero}{revisao}</td><td>{escape(orcamento.get('material_nome', '-'))}</td>
+            <td style='font-variant-numeric:tabular-nums;'>{len(orcamento.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(orcamento['valor_total'])}</td>
             <td>{celula_margem}</td>
             <td><span class='status'>{escape(status_exibicao)}</span>{revisado_por}</td>
-            <td><a class='link' href='/emitir_orcamento?id={numero}' target='_blank'>PDF</a></td>
-            <td><details><summary>Ações</summary><div class='acoes-menu'>
+            <td><a class='btn-pdf-link' href='/emitir_orcamento?id={numero}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>PDF</a></td>
+            <td><details><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'>
                 <form method='POST' action='/alterar_orcamento'>
                     <input type='hidden' name='numero' value='{numero}'>
                     <label>Observações</label><textarea name='observacoes'>{escape(orcamento.get('observacoes', ''))}</textarea>
@@ -1589,7 +2031,7 @@ def renderizar_historico(usuario=None, ordem='recentes'):
             det = f"<br><small style='color:#53645c;'>+{moeda(vg)}</small>" if (gp > 0 and vg > 0) else ''
             return f"<strong>{gt}</strong>{det}" if gp > 0 else gt
         linhas_leitura = ''.join(
-            f"<tr><td>{escape(item.get('cliente_nome', ''))}</td><td>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td>{len(item.get('itens', [])) or 1}</td><td>{moeda(item.get('valor_total', 0))}</td><td>{_celula_margem_leitura(item)}</td><td>{escape(item.get('status', 'Em análise'))}</td><td><a class='link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}'>PDF</a></td></tr>"
+            f"<tr><td><strong>{escape(item.get('cliente_nome', ''))}</strong></td><td style='font-family:var(--font-mono);font-size:12px;'>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td style='font-variant-numeric:tabular-nums;'>{len(item.get('itens', [])) or 1}</td><td style='font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;'>{moeda(item.get('valor_total', 0))}</td><td>{_celula_margem_leitura(item)}</td><td><span class='status'>{escape(item.get('status', 'Em análise'))}</span></td><td><a class='btn-pdf-link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}' target='_blank'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/></svg>PDF</a></td></tr>"
             for item in orcamentos_ordenados
         ) or '<tr><td colspan="8" class="muted">Nenhum orçamento registrado.</td></tr>'
         return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
@@ -1601,14 +2043,14 @@ def renderizar_historico(usuario=None, ordem='recentes'):
     return pagina_base(
         "/historico",
         f"""
-        <style>.acoes-menu {{ position:absolute; z-index:3; right:0; min-width:280px; max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }} .recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #d5e4dc; border-left:4px solid var(--green); border-radius:9px; background:#f4f8f5; }} .recebimento-historico strong,.recebimento-historico small {{ display:block; margin-bottom:8px; }} .recebimento-historico small {{ color:var(--green-dark); font-weight:700; }} .tag-margem {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#e7f2ec; color:var(--green-dark); font-size:12px; font-weight:700; white-space:nowrap; }} .tag-margem.alta {{ background:#fff2dc; color:#8c5612; border:1px solid #ebd0a0; }} .tag-margem.zero {{ background:#f2f4f3; color:#6b7a74; font-weight:600; }} .margem-valor {{ display:inline-block; margin-top:2px; color:#53645c; font-size:11.5px; font-weight:600; white-space:nowrap; }}</style>
+        <style>.recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #d5e4dc; border-left:4px solid var(--green); border-radius:9px; background:#f4f8f5; }} .recebimento-historico strong,.recebimento-historico small {{ display:block; margin-bottom:8px; }} .recebimento-historico small {{ color:var(--green-dark); font-weight:700; }} .tag-margem {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#e7f2ec; color:var(--green-dark); font-size:12px; font-weight:700; white-space:nowrap; }} .tag-margem.alta {{ background:#fff2dc; color:#8c5612; border:1px solid #ebd0a0; }} .tag-margem.zero {{ background:#f2f4f3; color:#6b7a74; font-weight:600; }} .margem-valor {{ display:inline-block; margin-top:2px; color:#53645c; font-size:11.5px; font-weight:600; white-space:nowrap; }}</style>
         <h2>Histórico de orçamentos</h2>
         {filtro_ordem}
         <div class="busca-cadastro"><input type="search" data-filtro-local="#lista-historico" placeholder="Buscar cliente, número, material ou status"></div>
         <div class="panel">
             <table id="lista-historico">
-                <tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th><th>Ações</th></tr>
-                {linhas}
+                <thead><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th><th>Ações</th></tr></thead>
+                <tbody>{linhas}</tbody>
             </table>
         </div>
         <details class="panel auditoria"><summary>Alterações recentes e responsáveis</summary><table><tr><th>Data/hora</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr>{auditoria}</table></details>
@@ -3777,8 +4219,8 @@ def recebido_orcamento(numero):
     return sum(float(item.get('valor', 0)) for item in banco_recebimentos if item.get('orcamento_numero') == numero)
 
 def renderizar_financeiro(usuario=None, inicio='', fim=''):
+    STATUS_APROVADO = ('Aprovado', 'Em produção', 'Concluído', 'Vendido')
     hoje = datetime.now().date()
-    previsao_entrega_padrao = (hoje + timedelta(days=6)).isoformat()
     inicio = inicio or hoje.replace(day=1).isoformat()
     fim = fim or hoje.isoformat()
     try:
@@ -3788,6 +4230,24 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
         data_inicio = hoje.replace(day=1)
         data_fim = hoje
         inicio, fim = data_inicio.isoformat(), data_fim.isoformat()
+
+    # Atalhos de período
+    ini_7d = (hoje - timedelta(days=6)).isoformat()
+    ini_mes = hoje.replace(day=1).isoformat()
+    fim_mes_ant = hoje.replace(day=1) - timedelta(days=1)
+    ini_mes_ant = fim_mes_ant.replace(day=1).isoformat()
+    ini_ano = hoje.replace(month=1, day=1).isoformat()
+    atalhos_periodo = [
+        ('Hoje', hoje.isoformat(), hoje.isoformat()),
+        ('7 dias', ini_7d, hoje.isoformat()),
+        ('Este mês', ini_mes, hoje.isoformat()),
+        ('Mês passado', ini_mes_ant, fim_mes_ant.isoformat()),
+        ('Este ano', ini_ano, hoje.isoformat()),
+    ]
+    atalhos_html = ''.join(
+        f"<a href='/financeiro?inicio={ini}&fim={f}' class='btn-periodo{' ativo' if (inicio == ini and fim == f) else ''}'>{rot}</a>"
+        for rot, ini, f in atalhos_periodo
+    )
 
     orcamentos_periodo = []
     for orcamento in banco_orcamentos:
@@ -3804,57 +4264,275 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
     ]
     vendas = []
     for item in banco_orcamentos:
-        if not item.get('ativo', True) or item.get('status') not in ('Aprovado', 'Em produção', 'Concluído', 'Vendido'):
+        if not item.get('ativo', True) or item.get('status') not in STATUS_APROVADO:
             continue
         data_venda = (item.get('aprovado_em') or item.get('data', ''))[:10]
         if inicio <= data_venda <= fim:
             vendas.append(item)
+
+    total_emitidos = len(orcamentos_periodo)
+    total_aprovados_safra = sum(1 for item in orcamentos_periodo if item.get('status') in STATUS_APROVADO)
+    total_em_analise = sum(1 for item in orcamentos_periodo if item.get('status', 'Em análise') == 'Em análise')
+    total_recusados = sum(1 for item in orcamentos_periodo if item.get('status') == 'Recusado')
+    taxa_conversao_geral = (total_aprovados_safra / total_emitidos * 100.0) if total_emitidos > 0 else 0.0
+
     total_vendido = sum(float(item.get('valor_total', 0)) for item in vendas)
     total_recebido = sum(float(item.get('valor', 0)) for item in recebimentos_periodo)
+    ticket_medio_geral = (total_vendido / len(vendas)) if vendas else 0.0
     saldos_abertos = {
         item.get('numero'): max(0, float(item.get('valor_total', 0)) - recebido_orcamento(item.get('numero')))
         for item in vendas
     }
     total_aberto = sum(saldos_abertos.values())
     classe_aberto = ' alerta' if total_aberto > 0 else ' zerado'
-    total_orcado_periodo = sum(float(item['valor_total']) for item in orcamentos_periodo)
+    total_orcado_periodo = sum(float(item.get('valor_total', 0)) for item in orcamentos_periodo)
 
-    por_vendedor = {}
-    por_cliente = {}
+    def _chave_pessoa(nome):
+        return (str(nome or '').strip().casefold() or 'nao-informado')
+
+    # Agregação completa por vendedor (orçamentos emitidos no período + vendas aprovadas no período)
+    stats_vendedores = {}
+    def _garantir_vendedor(nome_raw):
+        nome_limpo = str(nome_raw or '').strip() or 'Não informado'
+        chave = _chave_pessoa(nome_limpo)
+        if chave not in stats_vendedores:
+            stats_vendedores[chave] = {
+                'nome': nome_limpo,
+                'emitidos': 0,
+                'aprovados_safra': 0,
+                'em_analise': 0,
+                'recusados': 0,
+                'total_orcado': 0.0,
+                'vendidos': 0,
+                'total_vendido': 0.0,
+            }
+        return stats_vendedores[chave]
+
+    for orc in orcamentos_periodo:
+        reg = _garantir_vendedor(orc.get('vendedor'))
+        reg['emitidos'] += 1
+        reg['total_orcado'] += float(orc.get('valor_total', 0) or 0)
+        st = orc.get('status', 'Em análise')
+        if st in STATUS_APROVADO:
+            reg['aprovados_safra'] += 1
+        elif st == 'Recusado':
+            reg['recusados'] += 1
+        else:
+            reg['em_analise'] += 1
+
+    for orc in vendas:
+        reg = _garantir_vendedor(orc.get('vendedor'))
+        reg['vendidos'] += 1
+        reg['total_vendido'] += float(orc.get('valor_total', 0) or 0)
+
+    lista_vendedores = []
+    for reg in stats_vendedores.values():
+        reg['conversao'] = (reg['aprovados_safra'] / reg['emitidos'] * 100.0) if reg['emitidos'] > 0 else 0.0
+        reg['ticket_medio'] = (reg['total_vendido'] / reg['vendidos']) if reg['vendidos'] > 0 else 0.0
+        lista_vendedores.append(reg)
+    lista_vendedores.sort(key=lambda r: (r['total_vendido'], r['vendidos'], r['total_orcado'], r['emitidos']), reverse=True)
+
+    # Agregação completa por cliente (orçamentos emitidos + compras aprovadas)
+    stats_clientes = {}
+    def _garantir_cliente(nome_raw):
+        nome_limpo = str(nome_raw or '').strip() or 'Não informado'
+        chave = _chave_pessoa(nome_limpo)
+        if chave not in stats_clientes:
+            stats_clientes[chave] = {
+                'nome': nome_limpo,
+                'emitidos': 0,
+                'aprovados_safra': 0,
+                'total_orcado': 0.0,
+                'compras': 0,
+                'total_comprado': 0.0,
+            }
+        return stats_clientes[chave]
+
+    for orc in orcamentos_periodo:
+        reg = _garantir_cliente(orc.get('cliente_nome'))
+        reg['emitidos'] += 1
+        reg['total_orcado'] += float(orc.get('valor_total', 0) or 0)
+        if orc.get('status') in STATUS_APROVADO:
+            reg['aprovados_safra'] += 1
+
+    for orc in vendas:
+        reg = _garantir_cliente(orc.get('cliente_nome'))
+        reg['compras'] += 1
+        reg['total_comprado'] += float(orc.get('valor_total', 0) or 0)
+
+    lista_clientes_orc = sorted([c for c in stats_clientes.values() if c['emitidos'] > 0], key=lambda r: (r['total_orcado'], r['emitidos']), reverse=True)
+    lista_clientes_comp = sorted([c for c in stats_clientes.values() if c['compras'] > 0], key=lambda r: (r['total_comprado'], r['compras']), reverse=True)
+
     por_forma_pagamento = {}
     for orcamento in vendas:
-        vendedor = orcamento.get('vendedor') or 'Não informado'
-        cliente = orcamento.get('cliente_nome') or 'Não informado'
-        valor_total = float(orcamento.get('valor_total', 0))
-        por_vendedor[vendedor] = por_vendedor.get(vendedor, 0) + valor_total
-        por_cliente[cliente] = por_cliente.get(cliente, 0) + valor_total
         forma = orcamento.get('forma_pagamento_nome') or 'Não informado'
-        por_forma_pagamento[forma] = por_forma_pagamento.get(forma, 0) + valor_total
-    linhas_vendedor = ''.join(f'<tr><td>{escape(nome)}</td><td>{moeda(valor_total)}</td></tr>' for nome, valor_total in sorted(por_vendedor.items(), key=lambda item: item[1], reverse=True)) or '<tr><td colspan="2" class="muted">Sem vendas aprovadas neste período.</td></tr>'
-    linhas_cliente = ''.join(f'<tr><td>{escape(nome)}</td><td>{moeda(valor_total)}</td></tr>' for nome, valor_total in sorted(por_cliente.items(), key=lambda item: item[1], reverse=True)[:10]) or '<tr><td colspan="2" class="muted">Sem compras no período.</td></tr>'
-    linhas_formas_ranking = ''.join(f'<tr><td>{escape(nome)}</td><td>{moeda(valor_total)}</td></tr>' for nome, valor_total in sorted(por_forma_pagamento.items(), key=lambda item: item[1], reverse=True)) or '<tr><td colspan="2" class="muted">Sem vendas confirmadas no período.</td></tr>'
+        por_forma_pagamento[forma] = por_forma_pagamento.get(forma, 0.0) + float(orcamento.get('valor_total', 0) or 0)
+
+    def _pct_br(valor):
+        return f"{valor:.1f}%".replace('.', ',')
+
+    def _rank_badge(pos):
+        cls = f" top{pos}" if pos <= 3 else ""
+        return f"<span class='rank-pos{cls}'>{pos}º</span>"
+
+    def _barra_html(valor, maximo, cor=''):
+        pct = min(100.0, max(2.0 if valor > 0 else 0.0, (valor / maximo * 100.0) if maximo > 0 else 0.0))
+        classe_cor = f" {cor}" if cor else ""
+        return f"<div class='fin-bar-track'><div class='fin-bar-fill{classe_cor}' style='width:{pct:.1f}%'></div></div>"
+
+    # Tabela completa de desempenho por vendedor
+    linhas_vendedores_completo = []
+    for idx, reg in enumerate(lista_vendedores, start=1):
+        conv_txt = _pct_br(reg['conversao'])
+        cor_conv = 'alta' if reg['conversao'] >= 50 else ('media' if reg['conversao'] >= 25 else 'baixa')
+        detalhe_aprov = f"<small class='fin-sub'>{reg['aprovados_safra']} da safra</small>" if reg['emitidos'] > 0 else ""
+        ticket_medio_html = moeda(reg['ticket_medio']) if reg['vendidos'] > 0 else "<span class='muted'>-</span>"
+        linhas_vendedores_completo.append(
+            f"<tr data-vendido='{reg['total_vendido']:.2f}' data-orcado='{reg['total_orcado']:.2f}' data-emitidos='{reg['emitidos']}' data-conversao='{reg['conversao']:.2f}'>"
+            f"<td class='col-rank'>{_rank_badge(idx)}</td>"
+            f"<td><strong>{escape(reg['nome'])}</strong></td>"
+            f"<td class='col-num'><strong>{reg['emitidos']}</strong></td>"
+            f"<td class='col-num'><strong style='color:var(--green-dark)'>{reg['vendidos']}</strong>{detalhe_aprov}</td>"
+            f"<td class='col-num'>{reg['em_analise']}</td>"
+            f"<td class='col-num'>{reg['recusados']}</td>"
+            f"<td class='col-conv'><span class='tag-conv {cor_conv}'>{conv_txt}</span>{_barra_html(reg['conversao'], 100, 'verde' if reg['conversao'] >= 50 else 'ambar')}</td>"
+            f"<td class='col-num'>{moeda(reg['total_orcado'])}</td>"
+            f"<td class='col-num'><strong style='color:var(--green-dark)'>{moeda(reg['total_vendido'])}</strong></td>"
+            f"<td class='col-num'>{ticket_medio_html}</td>"
+            f"</tr>"
+        )
+    linhas_vendedor_tabela = ''.join(linhas_vendedores_completo) or '<tr><td colspan="10" class="muted">Sem orçamentos ou vendas neste período.</td></tr>'
+
+    # Mini rankings: Vendedores que mais orçaram vs mais venderam
+    vend_mais_orcaram = sorted([v for v in lista_vendedores if v['emitidos'] > 0], key=lambda r: (r['total_orcado'], r['emitidos']), reverse=True)[:8]
+    max_vend_orc = max((v['total_orcado'] for v in vend_mais_orcaram), default=0)
+    linhas_vend_orc = ''.join(
+        f"<div class='rank-row'><div class='rank-row-head'><span class='rank-nome'>{_rank_badge(i)}<strong>{escape(v['nome'])}</strong></span><span class='rank-valor'>{moeda(v['total_orcado'])}</span></div>"
+        f"{_barra_html(v['total_orcado'], max_vend_orc, 'azul')}"
+        f"<div class='rank-row-meta'><span>{v['emitidos']} orçamento(s) emitido(s)</span><span>{v['aprovados_safra']} aprovado(s) ({_pct_br(v['conversao'])})</span></div></div>"
+        for i, v in enumerate(vend_mais_orcaram, start=1)
+    ) or "<div class='muted' style='padding:10px 0;'>Nenhum orçamento emitido neste período.</div>"
+
+    vend_mais_venderam = sorted([v for v in lista_vendedores if v['vendidos'] > 0], key=lambda r: (r['total_vendido'], r['vendidos']), reverse=True)[:8]
+    max_vend_ven = max((v['total_vendido'] for v in vend_mais_venderam), default=0)
+    linhas_vend_ven = ''.join(
+        f"<div class='rank-row'><div class='rank-row-head'><span class='rank-nome'>{_rank_badge(i)}<strong>{escape(v['nome'])}</strong></span><span class='rank-valor verde'>{moeda(v['total_vendido'])}</span></div>"
+        f"{_barra_html(v['total_vendido'], max_vend_ven, 'verde')}"
+        f"<div class='rank-row-meta'><span>{v['vendidos']} venda(s) aprovada(s)</span><span>Ticket médio: {moeda(v['ticket_medio'])}</span></div></div>"
+        for i, v in enumerate(vend_mais_venderam, start=1)
+    ) or "<div class='muted' style='padding:10px 0;'>Nenhuma venda aprovada neste período.</div>"
+
+    # Rankings: Clientes que mais orçaram vs mais compraram
+    max_cli_orc = max((c['total_orcado'] for c in lista_clientes_orc[:10]), default=0)
+    linhas_cli_orc = ''.join(
+        f"<div class='rank-row'><div class='rank-row-head'><span class='rank-nome'>{_rank_badge(i)}<strong>{escape(c['nome'])}</strong></span><span class='rank-valor'>{moeda(c['total_orcado'])}</span></div>"
+        f"{_barra_html(c['total_orcado'], max_cli_orc, 'azul')}"
+        f"<div class='rank-row-meta'><span>{c['emitidos']} orçamento(s)</span><span>{c['aprovados_safra']} aprovado(s)</span></div></div>"
+        for i, c in enumerate(lista_clientes_orc[:10], start=1)
+    ) or "<div class='muted' style='padding:10px 0;'>Nenhum orçamento emitido neste período.</div>"
+
+    max_cli_comp = max((c['total_comprado'] for c in lista_clientes_comp[:10]), default=0)
+    linhas_cli_comp = ''.join(
+        f"<div class='rank-row'><div class='rank-row-head'><span class='rank-nome'>{_rank_badge(i)}<strong>{escape(c['nome'])}</strong></span><span class='rank-valor verde'>{moeda(c['total_comprado'])}</span></div>"
+        f"{_barra_html(c['total_comprado'], max_cli_comp, 'verde')}"
+        f"<div class='rank-row-meta'><span>{c['compras']} compra(s)</span><span>Ticket médio: {moeda(c['total_comprado'] / c['compras'])}</span></div></div>"
+        for i, c in enumerate(lista_clientes_comp[:10], start=1)
+    ) or "<div class='muted' style='padding:10px 0;'>Sem compras aprovadas neste período.</div>"
+
+    max_forma = max(por_forma_pagamento.values(), default=0)
+    linhas_formas_ranking = ''.join(
+        f"<tr><td><strong>{escape(nome)}</strong>{_barra_html(valor_total, max_forma, 'verde')}</td><td class='col-num'><strong>{moeda(valor_total)}</strong><small class='fin-sub'>{_pct_br((valor_total / total_vendido * 100.0) if total_vendido > 0 else 0)}</small></td></tr>"
+        for nome, valor_total in sorted(por_forma_pagamento.items(), key=lambda item: item[1], reverse=True)
+    ) or '<tr><td colspan="2" class="muted">Sem vendas confirmadas no período.</td></tr>'
 
     abertos = []
     for orcamento in vendas:
         saldo = saldos_abertos.get(orcamento.get('numero'), 0)
         if saldo > 0:
-            abertos.append(f"<tr><td>{escape(orcamento['numero'])}</td><td>{escape(orcamento['cliente_nome'])}</td><td>{moeda(orcamento['valor_total'])}</td><td>{moeda(recebido_orcamento(orcamento['numero']))}</td><td>{moeda(saldo)}</td></tr>")
+            abertos.append(f"<tr><td style='font-family:var(--font-mono);font-size:12px;'>{escape(orcamento['numero'])}</td><td><strong>{escape(orcamento['cliente_nome'])}</strong></td><td class='col-num'>{moeda(orcamento['valor_total'])}</td><td class='col-num'>{moeda(recebido_orcamento(orcamento['numero']))}</td><td class='col-num'><strong style='color:#bd5d32'>{moeda(saldo)}</strong></td></tr>")
     linhas_abertos = ''.join(abertos) or '<tr><td colspan="5" class="muted">Nenhum saldo em aberto no período.</td></tr>'
+
+    def _data_br(valor):
+        txt = str(valor or '').strip()
+        if not txt:
+            return '-'
+        parte = txt[:10]
+        try:
+            return datetime.strptime(parte, '%Y-%m-%d').strftime('%d/%m/%Y')
+        except ValueError:
+            return txt
+
+    def _data_hora_br(valor):
+        txt = str(valor or '').strip()
+        if len(txt) >= 10:
+            try:
+                d = datetime.strptime(txt[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+                resto = txt[10:].replace('T', ' ').strip()
+                return f"{d} {resto[:5]}" if resto else d
+            except ValueError:
+                return txt
+        return txt or '-'
+
+    clientes_por_id = {c.get('id'): c for c in banco_clientes if c.get('ativo', True) and c.get('id')}
+    clientes_por_nome = {_chave_pessoa(c.get('nome')): c for c in banco_clientes if c.get('ativo', True)}
+
+    def _telefone_cliente(orc):
+        cli = clientes_por_id.get(orc.get('cliente_id')) or clientes_por_nome.get(_chave_pessoa(orc.get('cliente_nome')))
+        return str((cli or {}).get('telefone') or '').strip()
+
+    def _url_whatsapp(telefone, mensagem):
+        digitos = ''.join(ch for ch in str(telefone or '') if ch.isdigit())
+        if len(digitos) in (10, 11):
+            digitos = '55' + digitos
+        elif not (len(digitos) in (12, 13) and digitos.startswith('55')):
+            return ''
+        return f"https://wa.me/{digitos}?text={quote(mensagem)}"
+
+    def _prazo_badge(data_iso):
+        txt = str(data_iso or '').strip()[:10]
+        if not txt:
+            return '', None
+        try:
+            d_prev = datetime.strptime(txt, '%Y-%m-%d').date()
+        except ValueError:
+            return '', None
+        diff = (d_prev - hoje).days
+        if diff < 0:
+            atraso = abs(diff)
+            return f"<span class='tag-prazo atrasado'>Atrasada {atraso}d</span>", diff
+        if diff == 0:
+            return "<span class='tag-prazo hoje'>Hoje</span>", diff
+        if diff == 1:
+            return "<span class='tag-prazo proximo'>Amanhã</span>", diff
+        if diff <= 3:
+            return f"<span class='tag-prazo proximo'>Em {diff}d</span>", diff
+        return "<span class='tag-prazo ok'>No prazo</span>", diff
+
+    def _botoes_contato_html(telefone, mensagem, label_wa='WhatsApp'):
+        url_wa = _url_whatsapp(telefone, mensagem)
+        msg_attr = escape(mensagem, quote=True)
+        icone_wa = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg>"
+        icone_copy = "<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='9' width='13' height='13' rx='2' ry='2'/><path d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/></svg>"
+        btn_wa = f"<a class='btn-wa' href='{url_wa}' target='_blank' rel='noopener'>{icone_wa}<span>{label_wa}</span></a>" if url_wa else ""
+        btn_copy = f"<button type='button' class='btn-copiar-msg' data-msg=\"{msg_attr}\">{icone_copy}<span>Copiar msg</span></button>"
+        sem_tel = "" if url_wa else "<small class='fin-sub'>Sem telefone</small>"
+        return f"<div class='fin-contato-btns'>{btn_wa}{btn_copy}</div>{sem_tel}"
 
     def tag_etapa_html(etapa):
         etapa_texto = str(etapa or 'Outro')
         etapa_normalizada = etapa_texto.casefold()
-        classe, icone = ('entrada', '📥') if etapa_normalizada == 'entrada' else ('entrega', '🚚') if 'entrega' in etapa_normalizada else ('medicao', '📐') if 'medi' in etapa_normalizada else ('outra', '•')
-        return f"<span class='tag-etapa {classe}'>{icone} {escape(etapa_texto)}</span>"
+        classe = 'entrada' if etapa_normalizada == 'entrada' else 'entrega' if 'entrega' in etapa_normalizada else 'medicao' if 'medi' in etapa_normalizada else 'outra'
+        return f"<span class='tag-etapa {classe}'>{escape(etapa_texto)}</span>"
 
     linhas_parcelas = []
+    alertas_lista = []
     for orcamento in vendas:
         parcelas = orcamento.get('parcelas_previstas') or [
             {'etapa': 'Pagamento', 'valor': float(orcamento.get('valor_total', 0)), 'data_prevista': ''}
         ]
         recebimentos = [item for item in banco_recebimentos if item.get('orcamento_numero') == orcamento.get('numero')]
         nomes_etapas = {parcela.get('etapa', '') for parcela in parcelas}
-        recebido_etapa = {
+        disponivel_etapa = {
             etapa: sum(float(item.get('valor', 0)) for item in recebimentos if item.get('descricao') == etapa)
             for etapa in nomes_etapas
         }
@@ -3862,61 +4540,348 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
             float(item.get('valor', 0)) for item in recebimentos
             if item.get('descricao') not in nomes_etapas
         )
+        # 1ª passada: aloca cada recebimento na sua própria etapa prevista
+        alocacoes = []
         for parcela in parcelas:
             etapa = parcela.get('etapa', 'Pagamento')
             previsto = float(parcela.get('valor', 0))
-            pago = min(previsto, recebido_etapa.get(etapa, 0))
-            aberto_parcial = max(0, previsto - pago)
-            aplicado = min(aberto_parcial, parcial)
-            pago += aplicado
-            parcial -= aplicado
-            restante = max(0, previsto - pago)
+            pago_etapa = min(previsto, disponivel_etapa.get(etapa, 0.0))
+            disponivel_etapa[etapa] = max(0.0, disponivel_etapa.get(etapa, 0.0) - pago_etapa)
+            alocacoes.append([parcela, previsto, pago_etapa])
+        # Qualquer excedente (ex.: Entrada paga quando a parcela de Entrada prevista era R$ 0,00) abate as demais parcelas
+        parcial += sum(disponivel_etapa.values())
+        for item_aloc in alocacoes:
+            parcela, previsto, pago = item_aloc
+            aberto_parcial = max(0.0, previsto - pago)
+            if aberto_parcial > 0 and parcial > 0:
+                aplicado = min(aberto_parcial, parcial)
+                pago += aplicado
+                parcial -= aplicado
+            restante = max(0.0, round(previsto - pago, 2))
             if restante > 0:
+                etapa = parcela.get('etapa', 'Pagamento')
                 etapa_html = tag_etapa_html(etapa)
+                data_prev_iso = str(parcela.get('data_prevista', '') or '').strip()
+                data_prev_br = _data_br(data_prev_iso)
+                badge_prazo, diff_dias = _prazo_badge(data_prev_iso)
+                cli_nome = str(orcamento.get('cliente_nome') or 'Cliente').strip()
+                num_orc = str(orcamento.get('numero') or '')
+                tel_cli = _telefone_cliente(orcamento)
+                if diff_dias is not None and diff_dias < 0:
+                    msg_wa = f"Olá, {cli_nome}! Passando para atualizar sobre o pedido {num_orc} ({etapa}) com previsão em {data_prev_br} e saldo pendente de {moeda(restante)}. Podemos combinar os detalhes da entrega e do pagamento?"
+                elif diff_dias is not None and diff_dias <= 3:
+                    quando_txt = "hoje" if diff_dias == 0 else ("amanhã" if diff_dias == 1 else f"em {diff_dias} dias")
+                    msg_wa = f"Olá, {cli_nome}! Seu pedido {num_orc} ({etapa}) está previsto para {quando_txt} ({data_prev_br}), com saldo de {moeda(restante)}. Qualquer dúvida estou à disposição!"
+                else:
+                    msg_wa = f"Olá, {cli_nome}! Passando para confirmar o andamento do pedido {num_orc} ({etapa}), previsto para {data_prev_br}. Saldo pendente: {moeda(restante)}."
+                botoes_contato = _botoes_contato_html(tel_cli, msg_wa, 'WhatsApp')
                 linhas_parcelas.append(
-                    f"<tr><td>{escape(orcamento['numero'])}</td><td>{escape(orcamento['cliente_nome'])}</td>"
-                    f"<td>{etapa_html}</td><td>{escape(parcela.get('data_prevista', '-'))}</td>"
-                    f"<td>{moeda(previsto)}</td><td>{moeda(pago)}</td><td>{moeda(restante)}</td></tr>"
+                    f"<tr><td style='font-family:var(--font-mono);font-size:12px;'>{escape(num_orc)}</td>"
+                    f"<td><strong>{escape(cli_nome)}</strong></td>"
+                    f"<td>{etapa_html}</td>"
+                    f"<td class='col-prev'><strong>{escape(data_prev_br)}</strong>{badge_prazo}</td>"
+                    f"<td class='col-num'>{moeda(previsto)}</td>"
+                    f"<td class='col-num'>{moeda(pago)}</td>"
+                    f"<td class='col-num'><strong style='color:var(--green-dark)'>{moeda(restante)}</strong></td>"
+                    f"<td class='col-contato'>{botoes_contato}</td></tr>"
                 )
-    linhas_parcelas_html = ''.join(linhas_parcelas) or '<tr><td colspan="7" class="muted">Nenhuma parcela pendente no período.</td></tr>'
+                if diff_dias is not None and diff_dias <= 3:
+                    prioridade = 0 if diff_dias < 0 else (1 if diff_dias == 0 else 2)
+                    nivel = 'alta' if diff_dias <= 0 else 'media'
+                    titulo_alerta = f"Entrega/parcela atrasada há {abs(diff_dias)}d" if diff_dias < 0 else ("Prevista para hoje" if diff_dias == 0 else ("Prevista para amanhã" if diff_dias == 1 else f"Prevista em {diff_dias} dias"))
+                    alertas_lista.append({
+                        'prioridade': prioridade,
+                        'categoria': 'contato',
+                        'nivel': nivel,
+                        'tipo': 'Entrega / Cobrança',
+                        'titulo': f"{cli_nome} · {titulo_alerta}",
+                        'detalhe': f"Pedido {num_orc} · {etapa} · Previsão: {data_prev_br} · Saldo: {moeda(restante)}",
+                        'acoes': botoes_contato,
+                    })
+    linhas_parcelas_html = ''.join(linhas_parcelas) or '<tr><td colspan="8" class="muted">Nenhuma parcela pendente no período.</td></tr>'
 
-    cards_indicadores = f"""
-        <div class='cards'>
-            <div class='card'><span class='muted'>Vendido/aprovado</span><strong class='indicador-vendido'>{moeda(total_vendido)}</strong></div>
-            <div class='card'><span class='muted'>Recebido no período</span><strong class='indicador-recebido'>{moeda(total_recebido)}</strong></div>
-            <div class='card'><span class='muted'>Em aberto</span><strong class='indicador-aberto{classe_aberto}'>{moeda(total_aberto)}</strong></div>
-            <div class='card'><span class='muted'>Orçado no período</span><strong class='indicador-orcado'>{moeda(total_orcado_periodo)}</strong></div>
+    # Alertas de orçamentos parados em análise (varre todos os ativos para não perder venda)
+    for orc in banco_orcamentos:
+        if not orc.get('ativo', True) or orc.get('status', 'Em análise') != 'Em análise':
+            continue
+        data_txt = str(orc.get('data', '') or '')[:10]
+        try:
+            d_orc = datetime.strptime(data_txt, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        idade = (hoje - d_orc).days
+        if idade >= 3:
+            cli_nome = str(orc.get('cliente_nome') or 'Cliente').strip()
+            num_orc = str(orc.get('numero') or '')
+            vend_nome = str(orc.get('vendedor') or 'Não informado').strip()
+            val_orc = float(orc.get('valor_total', 0) or 0)
+            tel_cli = _telefone_cliente(orc)
+            msg_follow = f"Olá, {cli_nome}! Passando para saber se você conseguiu analisar o orçamento {num_orc} ({moeda(val_orc)}) que enviamos em {_data_br(data_txt)}. Se precisar ajustar alguma medida ou forma de pagamento, estou à disposição!"
+            alertas_lista.append({
+                'prioridade': 1 if idade >= 7 else 3,
+                'categoria': 'contato',
+                'nivel': 'alta' if idade >= 7 else 'media',
+                'tipo': 'Follow-up',
+                'titulo': f"{cli_nome} · Aguardando resposta há {idade} dias",
+                'detalhe': f"Orçamento {num_orc} · Vendedor: {vend_nome} · Valor: {moeda(val_orc)} (emitido em {_data_br(data_txt)})",
+                'acoes': _botoes_contato_html(tel_cli, msg_follow, 'Cobrar retorno'),
+            })
+
+    # Alertas de revisão de preço / margem (orçamentos do período + em análise)
+    vistos_preco = set()
+    for orc in orcamentos_periodo:
+        num_orc = str(orc.get('numero') or '')
+        if num_orc in vistos_preco:
+            continue
+        vistos_preco.add(num_orc)
+        st = orc.get('status', 'Em análise')
+        if st == 'Recusado':
+            continue
+        cli_nome = str(orc.get('cliente_nome') or 'Cliente').strip()
+        gordura = float(orc.get('gordura_percentual', 0) or 0)
+        desc_val = float(orc.get('desconto_valor', 0) or 0)
+        sub_base = float(orc.get('subtotal_com_gordura', 0) or orc.get('subtotal_itens', 0) or orc.get('valor_total', 0) or 0)
+        pct_desc = (desc_val / sub_base * 100.0) if sub_base > 0 else 0.0
+        motivos = []
+        nivel = 'info'
+        if pct_desc >= 10:
+            motivos.append(f"desconto alto de {_pct_br(pct_desc)} ({moeda(desc_val)})")
+            nivel = 'media'
+        if gordura == 0 and st == 'Em análise':
+            motivos.append("margem adicional em 0%")
+        elif gordura > 100:
+            motivos.append(f"margem adicional de {f'{gordura:g}'.replace('.', ',')}%")
+            nivel = 'media'
+        if motivos:
+            link_revisar = f"<a class='btn-revisar-preco' href='/orcamentos?editar={escape(num_orc)}'>Revisar preço</a>"
+            alertas_lista.append({
+                'prioridade': 4 if nivel == 'media' else 5,
+                'categoria': 'preco',
+                'nivel': nivel,
+                'tipo': 'Revisar preço',
+                'titulo': f"{cli_nome} · {', '.join(motivos).capitalize()}",
+                'detalhe': f"Orçamento {num_orc} · Status: {st} · Valor final: {moeda(orc.get('valor_total', 0))}",
+                'acoes': link_revisar,
+            })
+
+    alertas_lista.sort(key=lambda a: a['prioridade'])
+    qtd_alertas_contato = sum(1 for a in alertas_lista if a['categoria'] == 'contato')
+    qtd_alertas_preco = sum(1 for a in alertas_lista if a['categoria'] == 'preco')
+    cards_alertas = []
+    for al in alertas_lista[:24]:
+        cards_alertas.append(
+            f"<div class='alerta-item nivel-{al['nivel']}' data-alerta-cat='{al['categoria']}'>"
+            f"<div class='alerta-info'>"
+            f"<div class='alerta-meta'><span class='alerta-tipo cat-{al['categoria']} nivel-{al['nivel']}'>{escape(al['tipo'])}</span><strong>{escape(al['titulo'])}</strong></div>"
+            f"<small>{escape(al['detalhe'])}</small>"
+            f"</div>"
+            f"<div class='alerta-acoes'>{al['acoes']}</div>"
+            f"</div>"
+        )
+    excedente_alertas = f"<div class='fin-nota-metrica' style='margin:8px 0 0;'>Exibindo os 24 alertas mais prioritários de {len(alertas_lista)} no total.</div>" if len(alertas_lista) > 24 else ""
+    painel_alertas_html = f"""
+        <div class='panel painel-alertas'>
+            <div class='panel-head-sort'>
+                <h3>Indicadores de contato e revisão</h3>
+                <div class='fin-sort-group' role='group' aria-label='Filtrar alertas'>
+                    <button type='button' class='fin-sort-btn ativo' data-filtro-alerta='todos'>Todos ({len(alertas_lista)})</button>
+                    <button type='button' class='fin-sort-btn' data-filtro-alerta='contato'>Avisar clientes ({qtd_alertas_contato})</button>
+                    <button type='button' class='fin-sort-btn' data-filtro-alerta='preco'>Revisar preço ({qtd_alertas_preco})</button>
+                </div>
+            </div>
+            <p class='fin-nota-metrica'>Alertas automáticos gerados a partir das datas de entrega, orçamentos em análise há 3+ dias e margens/descontos fora do padrão — com mensagem pronta para WhatsApp.</p>
+            <div class='alertas-lista' id='alertas-financeiro-lista'>
+                {''.join(cards_alertas) or "<div class='muted' style='padding:12px 0;'>Tudo em dia! Nenhum cliente pendente de aviso ou orçamento para revisar agora.</div>"}
+            </div>
+            {excedente_alertas}
         </div>
     """
-    filtro_periodo = f"""<form method='GET' action='/financeiro' class='linha filtro-periodo'><div><label>De</label><input type='date' name='inicio' value='{escape(inicio)}'></div><div><label>Até</label><input type='date' name='fim' value='{escape(fim)}'></div><div><button type='submit'>Aplicar período</button></div></form>"""
+
+    cards_indicadores = f"""
+        <div class='fin-kpis'>
+            <div class='fin-kpi kpi-azul'>
+                <span class='fin-kpi-label'>Orçamentos emitidos</span>
+                <strong class='fin-kpi-valor'>{total_emitidos}</strong>
+                <small class='fin-kpi-sub'>Total orçado: {moeda(total_orcado_periodo)}</small>
+            </div>
+            <div class='fin-kpi kpi-verde'>
+                <span class='fin-kpi-label'>Aprovados / Vendidos</span>
+                <strong class='fin-kpi-valor'>{len(vendas)}</strong>
+                <small class='fin-kpi-sub'>Total vendido: {moeda(total_vendido)}</small>
+            </div>
+            <div class='fin-kpi kpi-roxo'>
+                <span class='fin-kpi-label'>Taxa de conversão</span>
+                <strong class='fin-kpi-valor'>{_pct_br(taxa_conversao_geral)}</strong>
+                <small class='fin-kpi-sub'>{total_aprovados_safra} de {total_emitidos} · {total_em_analise} em análise</small>
+            </div>
+            <div class='fin-kpi kpi-neutro'>
+                <span class='fin-kpi-label'>Ticket médio (vendas)</span>
+                <strong class='fin-kpi-valor'>{moeda(ticket_medio_geral)}</strong>
+                <small class='fin-kpi-sub'>{total_recusados} recusado(s) no período</small>
+            </div>
+            <div class='fin-kpi kpi-verde'>
+                <span class='fin-kpi-label'>Recebido no período</span>
+                <strong class='fin-kpi-valor'>{moeda(total_recebido)}</strong>
+                <small class='fin-kpi-sub'>{len(recebimentos_periodo)} lançamento(s)</small>
+            </div>
+            <div class='fin-kpi kpi-aberto{classe_aberto}'>
+                <span class='fin-kpi-label'>Saldo em aberto</span>
+                <strong class='fin-kpi-valor'>{moeda(total_aberto)}</strong>
+                <small class='fin-kpi-sub'>{len(abertos)} pedido(s) pendente(s)</small>
+            </div>
+        </div>
+    """
+
+    filtro_periodo = f"""
+        <div class='fin-filtro-bar'>
+            <form method='GET' action='/financeiro' class='fin-filtro-form'>
+                <div><label>De</label><input type='date' name='inicio' value='{escape(inicio)}'></div>
+                <div><label>Até</label><input type='date' name='fim' value='{escape(fim)}'></div>
+                <div><button type='submit'>Aplicar período</button></div>
+            </form>
+            <div class='fin-atalhos-periodo' aria-label='Atalhos de período'>{atalhos_html}</div>
+        </div>
+    """
+
     def pagina_com_abas_financeiras(lancamentos_html):
         return pagina_base('/financeiro', f"""
             <style>
-                .financeiro-tabs {{ display:grid; grid-template-columns:repeat(2,minmax(220px,300px)); gap:10px; margin:0 0 22px; padding:0 0 14px; border-bottom:1px solid var(--line); background:transparent; }}
-                .financeiro-tabs button {{ width:100%; min-height:46px; padding:10px 16px; border:1px solid #dce5e0; border-radius:10px; background:#fff; color:#53645c; text-align:left; box-shadow:0 2px 7px #20342e08; }}
-                .financeiro-tabs button.ativa {{ border-color:var(--green); background:var(--green); color:#fff; box-shadow:0 5px 14px #276b5828; }}
+                .fin-filtro-bar {{ display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:14px; margin-bottom:18px; padding:14px 16px; border:1px solid #e1e8e4; border-radius:12px; background:#fff; box-shadow:0 2px 10px #1d342806; }}
+                .fin-filtro-form {{ display:flex; flex-wrap:wrap; align-items:end; gap:10px; }}
+                .fin-filtro-form input {{ min-height:38px; width:auto; }}
+                .fin-filtro-form button {{ width:auto; min-height:38px; padding:0 16px; }}
+                .fin-atalhos-periodo {{ display:flex; flex-wrap:wrap; gap:6px; }}
+                .btn-periodo {{ display:inline-flex; align-items:center; min-height:34px; padding:4px 11px; border:1px solid #d5e0da; border-radius:8px; background:#f7faf8; color:#4a5d55; font-size:12px; font-weight:600; text-decoration:none; transition:background .15s ease, border-color .15s ease, color .15s ease; }}
+                .btn-periodo:hover {{ background:#e8f2ed; border-color:#adc5b9; color:var(--green-dark); }}
+                .btn-periodo.ativo {{ background:var(--green); border-color:var(--green); color:#fff; }}
+
+                .financeiro-tabs {{ display:inline-flex; flex-wrap:wrap; gap:4px; margin:0 0 18px; padding:4px; border:1px solid #dde6e1; border-radius:10px; background:#eef3f0; }}
+                .financeiro-tabs button {{ width:auto; min-height:38px; display:inline-flex; align-items:center; gap:7px; padding:6px 16px; border:0; border-radius:7px; background:transparent; color:#53645c; font-size:13px; font-weight:600; transition:background .15s ease, color .15s ease, box-shadow .15s ease; }}
+                .financeiro-tabs button svg {{ width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+                .financeiro-tabs button:hover:not(.ativa) {{ background:#e2ebe6; color:var(--ink); box-shadow:none; }}
+                .financeiro-tabs button.ativa {{ background:#fff; color:var(--green-dark); box-shadow:0 1px 4px #15251e1c; }}
                 .financeiro-pane[hidden] {{ display:none; }}
                 .financeiro-pane {{ display:grid; gap:16px; }}
                 .financeiro-pane#financeiro-lancamentos {{ max-width:1080px; align-content:start; }}
-                .financeiro-pane > .panel {{ padding:22px; border-radius:14px; }}
-                .indicador-vendido {{ color:#24496b !important; }} .indicador-recebido {{ color:#268052 !important; }}
-                .indicador-aberto.zerado {{ color:#77827d !important; }} .indicador-aberto.alerta {{ color:#bd5d32 !important; }}
-                .indicador-orcado {{ color:#7654a6 !important; }}
+                .financeiro-pane > .panel {{ padding:20px; border-radius:12px; }}
+
+                .fin-kpis {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:12px; }}
+                .fin-kpi {{ padding:16px 18px; border:1px solid #e1e8e4; border-top:3px solid var(--green); border-radius:12px; background:#fff; box-shadow:0 2px 10px #1d342807; display:grid; gap:4px; }}
+                .fin-kpi.kpi-azul {{ border-top-color:#356a96; }}
+                .fin-kpi.kpi-verde {{ border-top-color:#276b58; }}
+                .fin-kpi.kpi-roxo {{ border-top-color:#6e529d; }}
+                .fin-kpi.kpi-neutro {{ border-top-color:#72827b; }}
+                .fin-kpi.kpi-aberto.zerado {{ border-top-color:#9aa8a2; }}
+                .fin-kpi.kpi-aberto.alerta {{ border-top-color:#bd5d32; }}
+                .fin-kpi-label {{ color:#5d6f67; font-size:12px; font-weight:600; }}
+                .fin-kpi-valor {{ font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:-0.01em; }}
+                .fin-kpi.kpi-azul .fin-kpi-valor {{ color:#265277; }}
+                .fin-kpi.kpi-verde .fin-kpi-valor {{ color:#1f6148; }}
+                .fin-kpi.kpi-roxo .fin-kpi-valor {{ color:#5b4088; }}
+                .fin-kpi.kpi-aberto.alerta .fin-kpi-valor {{ color:#bd5d32; }}
+                .fin-kpi.kpi-aberto.zerado .fin-kpi-valor {{ color:#6d7c76; }}
+                .fin-kpi-sub {{ color:#71807c; font-size:11.5px; font-variant-numeric:tabular-nums; }}
+
+                .panel-head-sort {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }}
+                .panel-head-sort h3 {{ margin:0; }}
+                .fin-nota-metrica {{ margin:0 0 12px; color:#697a73; font-size:12px; line-height:1.45; }}
+                .fin-sort-group {{ display:inline-flex; flex-wrap:wrap; gap:3px; padding:3px; border:1px solid #d7e1dc; border-radius:9px; background:#f4f7f5; }}
+                .fin-sort-btn {{ width:auto; min-height:28px; padding:3px 10px; border:0; border-radius:6px; background:transparent; color:#556760; font-size:11.5px; font-weight:600; cursor:pointer; }}
+                .fin-sort-btn:hover:not(.ativo) {{ background:#e6eeea; color:var(--ink); box-shadow:none; }}
+                .fin-sort-btn.ativo {{ background:#fff; color:var(--green-dark); box-shadow:0 1px 3px #15251e18; }}
+
+                .col-rank {{ width:48px; }}
+                .col-num {{ text-align:right !important; font-variant-numeric:tabular-nums; white-space:nowrap; }}
+                .col-conv {{ width:120px; text-align:right !important; font-variant-numeric:tabular-nums; }}
+                .fin-sub {{ display:block; color:#71807c; font-size:10.5px; font-weight:500; }}
+                .rank-pos {{ display:inline-grid; place-items:center; min-width:26px; height:22px; padding:0 5px; border-radius:6px; background:#f0f4f2; color:#566760; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; margin-right:6px; }}
+                .rank-pos.top1 {{ background:#fff2d6; color:#966210; border:1px solid #ebd098; }}
+                .rank-pos.top2 {{ background:#edf2f5; color:#4b5d69; border:1px solid #ced8df; }}
+                .rank-pos.top3 {{ background:#f9ede6; color:#8f5232; border:1px solid #e4c4b2; }}
+
+                .tag-conv {{ display:inline-block; padding:1px 7px; border-radius:6px; font-size:11.5px; font-weight:700; }}
+                .tag-conv.alta {{ background:#e5f3eb; color:#1f6148; }}
+                .tag-conv.media {{ background:#fff2dc; color:#8c5612; }}
+                .tag-conv.baixa {{ background:#f3f5f4; color:#64746e; }}
+
+                .fin-bar-track {{ width:100%; height:6px; margin-top:5px; border-radius:999px; background:#edf2ef; overflow:hidden; }}
+                .fin-bar-fill {{ height:100%; border-radius:999px; background:var(--green); }}
+                .fin-bar-fill.azul {{ background:#356a96; }}
+                .fin-bar-fill.verde {{ background:#276b58; }}
+                .fin-bar-fill.ambar {{ background:#c98a3f; }}
+
                 .ranking-grid {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }}
-                .ranking-card {{ height:100%; }} .tag-etapa {{ display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font-size:12px; font-weight:650; white-space:nowrap; }}
-                .tag-etapa.entrada {{ background:#e4f3e9; color:#286845; }} .tag-etapa.entrega {{ background:#e5f0fb; color:#315f8d; }}
-                .tag-etapa.medicao {{ background:#fff2d5; color:#91621b; }} .tag-etapa.outra {{ background:#f0f1f0; color:#58635d; }}
-                .financeiro-form {{ grid-template-columns:minmax(190px,1.5fr) minmax(130px,1fr) minmax(120px,.9fr) minmax(140px,1.1fr) minmax(140px,1fr) auto; align-items:end; margin:14px 0 0; }}
-                .financeiro-form button {{ min-height:42px; width:auto; white-space:nowrap; }}
+                .ranking-card {{ height:100%; }}
+                .ranking-card h3 {{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }}
+                .ranking-card h3 small {{ color:var(--muted); font-size:11.5px; font-weight:500; }}
+                .rank-list {{ display:grid; gap:10px; }}
+                .rank-row {{ padding:10px 12px; border:1px solid #edf2ef; border-radius:9px; background:#fafcfb; }}
+                .rank-row-head {{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; }}
+                .rank-nome {{ display:flex; align-items:center; min-width:0; }}
+                .rank-nome strong {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
+                .rank-valor {{ font-weight:700; font-variant-numeric:tabular-nums; color:#265277; white-space:nowrap; }}
+                .rank-valor.verde {{ color:var(--green-dark); }}
+                .rank-row-meta {{ display:flex; justify-content:space-between; gap:8px; margin-top:5px; color:#6b7c75; font-size:11.5px; font-variant-numeric:tabular-nums; }}
+
+                .tag-etapa {{ display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:650; white-space:nowrap; }}
+                .tag-etapa.entrada {{ background:#e4f3e9; color:#286845; }}
+                .tag-etapa.entrega {{ background:#e5f0fb; color:#315f8d; }}
+                .tag-etapa.medicao {{ background:#fff2d5; color:#91621b; }}
+                .tag-etapa.outra {{ background:#f0f1f0; color:#58635d; }}
+
+                .col-prev {{ white-space:nowrap; font-variant-numeric:tabular-nums; }}
+                .tag-prazo {{ display:inline-block; margin-left:7px; padding:2px 7px; border-radius:6px; font-size:10.5px; font-weight:700; white-space:nowrap; }}
+                .tag-prazo.atrasado {{ background:#fbe8e5; color:#a43b2c; border:1px solid #ecc5be; }}
+                .tag-prazo.hoje {{ background:#fdecd8; color:#9d5410; border:1px solid #eccca3; }}
+                .tag-prazo.proximo {{ background:#fff6dc; color:#8f6514; border:1px solid #ead59c; }}
+                .tag-prazo.ok {{ background:#eef5f1; color:#3c6954; border:1px solid #cfe0d7; }}
+
+                .col-contato {{ white-space:nowrap; text-align:right !important; }}
+                .fin-contato-btns {{ display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }}
+                .btn-wa, .btn-copiar-msg, .btn-revisar-preco {{
+                    display:inline-flex; align-items:center; gap:5px; min-height:30px; width:auto;
+                    padding:4px 10px; border-radius:7px; font-size:11.5px; font-weight:650;
+                    text-decoration:none; white-space:nowrap; cursor:pointer;
+                    transition:background .15s ease, border-color .15s ease, box-shadow .15s ease;
+                }}
+                .btn-wa {{ border:1px solid #b8dfca; background:#e7f6ee; color:#1c623d; }}
+                .btn-wa:hover {{ background:#d5eedf; border-color:#8cc8a7; text-decoration:none; }}
+                .btn-copiar-msg {{ border:1px solid #d4dfd9; background:#fff; color:#3f534b; }}
+                .btn-copiar-msg:hover {{ background:#eef4f1; border-color:#b2c8bc; box-shadow:none; }}
+                .btn-copiar-msg.copiado {{ border-color:#8cc8a7; background:#e7f6ee; color:#1c623d; }}
+                .btn-revisar-preco {{ border:1px solid #e6d1ab; background:#fff7e8; color:#8d5a16; }}
+                .btn-revisar-preco:hover {{ background:#fcecd0; border-color:#d8b779; text-decoration:none; }}
+                .btn-wa svg, .btn-copiar-msg svg {{ width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
+
+                .painel-alertas {{ border-left:4px solid var(--amber); }}
+                .alertas-lista {{ display:grid; gap:8px; }}
+                .alerta-item {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:11px 14px; border:1px solid #e5ece8; border-left:3px solid #7f9289; border-radius:10px; background:#fafcfb; }}
+                .alerta-item[hidden] {{ display:none !important; }}
+                .alerta-item.nivel-alta {{ border-left-color:#c24b3a; background:#fff8f7; border-color:#f0dcd8; }}
+                .alerta-item.nivel-media {{ border-left-color:#c98a3f; background:#fffbf4; border-color:#efe2c9; }}
+                .alerta-info {{ display:grid; gap:3px; min-width:0; flex:1 1 280px; }}
+                .alerta-meta {{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }}
+                .alerta-info small {{ color:#62736c; font-size:12px; font-variant-numeric:tabular-nums; }}
+                .alerta-tipo {{ display:inline-block; padding:2px 7px; border-radius:6px; font-size:10.5px; font-weight:700; white-space:nowrap; background:#eaf0ed; color:#455a51; }}
+                .alerta-tipo.nivel-alta {{ background:#fbe5e1; color:#a43b2c; }}
+                .alerta-tipo.nivel-media {{ background:#fcefd8; color:#8e5814; }}
+                .alerta-tipo.cat-preco {{ background:#eee9f7; color:#5a3e87; }}
+                .alerta-acoes {{ flex:none; text-align:right; }}
+
                 .forma-pagamento-form {{ grid-template-columns:minmax(180px,1fr) minmax(220px,1.4fr) auto; align-items:end; }}
-                @media(max-width:900px) {{ .financeiro-form {{ grid-template-columns:repeat(3,minmax(140px,1fr)); }} .financeiro-form button {{ width:100%; }} }}
-                @media(max-width:700px) {{ .financeiro-tabs {{ grid-template-columns:1fr; }} .ranking-grid {{ grid-template-columns:1fr; }} .forma-pagamento-form {{ grid-template-columns:1fr; }} }}
+                @media(max-width:860px) {{ .ranking-grid {{ grid-template-columns:1fr; }} .forma-pagamento-form {{ grid-template-columns:1fr; }} }}
             </style>
-            <h2>Financeiro</h2>
+            <h2>Financeiro e desempenho comercial</h2>
             {filtro_periodo}
             <nav class='financeiro-tabs' aria-label='Seções do financeiro' role='tablist'>
-                <button type='button' class='ativa' role='tab' aria-selected='true' data-pane='financeiro-visao'>📊 Visão Geral e Relatórios</button>
-                <button type='button' role='tab' aria-selected='false' data-pane='financeiro-lancamentos'>💸 Lançamentos e Configurações</button>
+                <button type='button' class='ativa' role='tab' aria-selected='true' data-pane='financeiro-visao'>
+                    <svg viewBox='0 0 24 24' aria-hidden='true'><line x1='18' y1='20' x2='18' y2='10'/><line x1='12' y1='20' x2='12' y2='4'/><line x1='6' y1='20' x2='6' y2='14'/></svg>
+                    <span>Visão Geral e Rankings</span>
+                </button>
+                <button type='button' role='tab' aria-selected='false' data-pane='financeiro-lancamentos'>
+                    <svg viewBox='0 0 24 24' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg>
+                    <span>Formas de Pagamento</span>
+                </button>
             </nav>
             <section class='financeiro-pane' id='financeiro-visao' role='tabpanel'>{relatorios_html}</section>
             <section class='financeiro-pane' id='financeiro-lancamentos' role='tabpanel' hidden>{lancamentos_html}</section>
@@ -3925,43 +4890,121 @@ def renderizar_financeiro(usuario=None, inicio='', fim=''):
                     document.querySelectorAll('.financeiro-tabs [role="tab"]').forEach(aba => {{ const ativa = aba === botao; aba.classList.toggle('ativa', ativa); aba.setAttribute('aria-selected', ativa); }});
                     document.querySelectorAll('.financeiro-pane').forEach(painel => painel.hidden = painel.id !== botao.dataset.pane);
                 }}));
+                // Ordenação da tabela de desempenho por vendedor
+                const tabelaVend = document.getElementById('tabela-desempenho-vendedores');
+                const botoesSort = [...document.querySelectorAll('[data-sort-vendedor]')];
+                botoesSort.forEach(btn => btn.addEventListener('click', () => {{
+                    const chave = btn.dataset.sortVendedor;
+                    botoesSort.forEach(b => b.classList.toggle('ativo', b === btn));
+                    const tbody = tabelaVend?.querySelector('tbody');
+                    if (!tbody) return;
+                    const linhas = [...tbody.querySelectorAll('tr[data-vendido]')];
+                    linhas.sort((a, b) => (Number(b.dataset[chave]) || 0) - (Number(a.dataset[chave]) || 0));
+                    linhas.forEach((tr, idx) => {{
+                        tbody.appendChild(tr);
+                        const pos = tr.querySelector('.rank-pos');
+                        if (pos) {{
+                            pos.textContent = `${{idx + 1}}º`;
+                            pos.className = `rank-pos${{idx < 3 ? ' top' + (idx + 1) : ''}}`;
+                        }}
+                    }});
+                }}));
+                // Filtro dos alertas inteligentes
+                const botoesAlerta = [...document.querySelectorAll('[data-filtro-alerta]')];
+                const itensAlerta = [...document.querySelectorAll('[data-alerta-cat]')];
+                botoesAlerta.forEach(btn => btn.addEventListener('click', () => {{
+                    const cat = btn.dataset.filtroAlerta;
+                    botoesAlerta.forEach(b => b.classList.toggle('ativo', b === btn));
+                    itensAlerta.forEach(item => {{ item.hidden = cat !== 'todos' && item.dataset.alertaCat !== cat; }});
+                }}));
+                // Copiar mensagem pronta para cliente
+                document.querySelectorAll('.btn-copiar-msg').forEach(btn => btn.addEventListener('click', async () => {{
+                    const msg = btn.dataset.msg || '';
+                    const span = btn.querySelector('span');
+                    const textoOriginal = span ? span.textContent : '';
+                    try {{
+                        await navigator.clipboard.writeText(msg);
+                    }} catch {{
+                        const ta = document.createElement('textarea');
+                        ta.value = msg;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                    }}
+                    btn.classList.add('copiado');
+                    if (span) span.textContent = 'Copiado!';
+                    setTimeout(() => {{
+                        btn.classList.remove('copiado');
+                        if (span) span.textContent = textoOriginal;
+                    }}, 1800);
+                }}));
             </script>
         """, usuario)
 
     formas = ''.join(
-        f"<tr><td>{escape(forma['nome'])}</td><td>{escape(forma.get('descricao', ''))}</td><td><details><summary>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_forma_pagamento'><input type='hidden' name='id' value='{escape(forma['id'])}'><label>Nome</label><input name='nome' value='{escape(forma['nome'])}' required><label>Descrição</label><input name='descricao' value='{escape(forma.get('descricao', ''))}'><button type='submit'>Salvar</button></form><form method='POST' action='/excluir_forma_pagamento'><input type='hidden' name='id' value='{escape(forma['id'])}'><button class='warning' type='submit'>Excluir forma</button></form></div></details></td></tr>"
+        f"<tr><td><strong>{escape(forma['nome'])}</strong></td><td>{escape(forma.get('descricao', ''))}</td><td style='width:108px;text-align:right;'><details><summary class='btn-acao-tabela'>Ações</summary><div class='acoes-menu'><form method='POST' action='/alterar_forma_pagamento'><input type='hidden' name='id' value='{escape(forma['id'])}'><label>Nome</label><input name='nome' value='{escape(forma['nome'])}' required><label>Descrição</label><input name='descricao' value='{escape(forma.get('descricao', ''))}'><button type='submit'>Salvar</button></form><form method='POST' action='/excluir_forma_pagamento'><input type='hidden' name='id' value='{escape(forma['id'])}'><button class='warning' type='submit'>Excluir forma</button></form></div></details></td></tr>"
         for forma in banco_formas_pagamento if forma.get('ativo', True)
     ) or '<tr><td colspan="3" class="muted">Nenhuma forma cadastrada.</td></tr>'
     recebimentos = ''.join(
-        f"<tr><td>{escape(item.get('data', '')[:10])}</td><td>{escape(item.get('orcamento_numero', ''))}</td><td>{escape(item.get('cliente_nome', ''))}</td><td>{tag_etapa_html(item.get('descricao', ''))}</td><td>{moeda(item.get('valor', 0))}</td><td>{escape(item.get('usuario_nome', ''))}</td></tr>"
+        f"<tr><td style='white-space:nowrap;font-variant-numeric:tabular-nums;'>{escape(_data_br(item.get('data', '')))}</td><td style='font-family:var(--font-mono);font-size:12px;'>{escape(item.get('orcamento_numero', ''))}</td><td><strong>{escape(item.get('cliente_nome', ''))}</strong></td><td>{tag_etapa_html(item.get('descricao', ''))}</td><td class='col-num'><strong>{moeda(item.get('valor', 0))}</strong></td><td>{escape(item.get('usuario_nome', ''))}</td></tr>"
         for item in sorted(recebimentos_periodo, key=lambda item: item.get('data', ''), reverse=True)
     ) or '<tr><td colspan="6" class="muted">Sem recebimentos baixados no período.</td></tr>'
     auditoria = ''.join(
-        f"<tr><td>{escape(item.get('data_hora', ''))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
+        f"<tr><td style='white-space:nowrap;font-variant-numeric:tabular-nums;'>{escape(_data_hora_br(item.get('data_hora', '')))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
         for item in reversed(banco_auditoria[-30:])
     ) or '<tr><td colspan="5" class="muted">Nenhuma alteração registrada.</td></tr>'
     relatorios_html = f"""
         {cards_indicadores}
-        <div class='ranking-grid'>
-            <div class='panel ranking-card'><h3>Formas de pagamento</h3><table><tr><th>Forma</th><th>Vendido</th></tr>{linhas_formas_ranking}</table></div>
-            <div class='panel ranking-card'><h3>Clientes que mais compraram</h3><table><tr><th>Cliente</th><th>Compras</th></tr>{linhas_cliente}</table></div>
+        {painel_alertas_html}
+
+        <div class='panel'>
+            <div class='panel-head-sort'>
+                <h3>Desempenho por vendedor</h3>
+                <div class='fin-sort-group' role='group' aria-label='Ordenar vendedores'>
+                    <button type='button' class='fin-sort-btn ativo' data-sort-vendedor='vendido'>Mais venderam</button>
+                    <button type='button' class='fin-sort-btn' data-sort-vendedor='orcado'>Mais orçaram (R$)</button>
+                    <button type='button' class='fin-sort-btn' data-sort-vendedor='emitidos'>Mais emitidos</button>
+                    <button type='button' class='fin-sort-btn' data-sort-vendedor='conversao'>Conversão (%)</button>
+                </div>
+            </div>
+            <p class='fin-nota-metrica'>Emitidos, Em análise, Recusados e Total orçado usam a data do orçamento. Aprovados, Total vendido e Ticket médio usam a data de aprovação no período. A conversão mostra quantos orçamentos emitidos neste período já foram aprovados.</p>
+            <table id='tabela-desempenho-vendedores'>
+                <thead><tr><th class='col-rank'>#</th><th>Vendedor</th><th class='col-num'>Emitidos</th><th class='col-num'>Aprovados</th><th class='col-num'>Em análise</th><th class='col-num'>Recusados</th><th class='col-conv'>Conversão</th><th class='col-num'>Total orçado</th><th class='col-num'>Total vendido</th><th class='col-num'>Ticket médio</th></tr></thead>
+                <tbody>{linhas_vendedor_tabela}</tbody>
+            </table>
         </div>
-        <div class='panel'><h3>Vendas por vendedor</h3><table><tr><th>Vendedor</th><th>Vendido</th></tr>{linhas_vendedor}</table></div>
-        <div class='panel'><h3>Orçamentos com saldo em aberto</h3><table><tr><th>Orçamento</th><th>Cliente</th><th>Total</th><th>Recebido</th><th>Em aberto</th></tr>{linhas_abertos}</table><h3>Parcelas previstas pendentes</h3><table><tr><th>Orçamento</th><th>Cliente</th><th>Etapa</th><th>Previsão</th><th>Parcela</th><th>Recebido</th><th>Restante</th></tr>{linhas_parcelas_html}</table></div>
-        <div class='panel'><h3>Recebimentos no período</h3><table><tr><th>Data</th><th>Orçamento</th><th>Cliente</th><th>Etapa</th><th>Valor</th><th>Responsável</th></tr>{recebimentos}</table></div>
+
+        <div class='ranking-grid'>
+            <div class='panel ranking-card'><h3><span>Vendedores que mais orçaram</span><small>Por valor orçado</small></h3><div class='rank-list'>{linhas_vend_orc}</div></div>
+            <div class='panel ranking-card'><h3><span>Vendedores que mais venderam</span><small>Por valor aprovado</small></h3><div class='rank-list'>{linhas_vend_ven}</div></div>
+        </div>
+
+        <div class='ranking-grid'>
+            <div class='panel ranking-card'><h3><span>Clientes que mais orçaram</span><small>Top 10 no período</small></h3><div class='rank-list'>{linhas_cli_orc}</div></div>
+            <div class='panel ranking-card'><h3><span>Clientes que mais compraram</span><small>Top 10 aprovados</small></h3><div class='rank-list'>{linhas_cli_comp}</div></div>
+        </div>
+
+        <div class='ranking-grid'>
+            <div class='panel ranking-card'><h3><span>Formas de pagamento</span><small>Distribuição das vendas</small></h3><table><thead><tr><th>Forma</th><th class='col-num'>Vendido</th></tr></thead><tbody>{linhas_formas_ranking}</tbody></table></div>
+            <div class='panel ranking-card'><h3><span>Orçamentos com saldo em aberto</span><small>{len(abertos)} pedido(s)</small></h3><table><thead><tr><th>Orçamento</th><th>Cliente</th><th class='col-num'>Total</th><th class='col-num'>Recebido</th><th class='col-num'>Em aberto</th></tr></thead><tbody>{linhas_abertos}</tbody></table></div>
+        </div>
+
+        <div class='panel'><h3>Parcelas previstas pendentes</h3><table><thead><tr><th>Orçamento</th><th>Cliente</th><th>Etapa</th><th>Previsão</th><th class='col-num'>Parcela</th><th class='col-num'>Recebido</th><th class='col-num'>Restante</th><th class='col-contato'>Contato</th></tr></thead><tbody>{linhas_parcelas_html}</tbody></table></div>
+        <div class='panel'><h3>Recebimentos no período</h3><table><thead><tr><th>Data</th><th>Orçamento</th><th>Cliente</th><th>Etapa</th><th class='col-num'>Valor</th><th>Responsável</th></tr></thead><tbody>{recebimentos}</tbody></table></div>
         <details class='panel auditoria'><summary>Auditoria recente</summary><table><tr><th>Data/hora</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr>{auditoria}</table></details>
     """
 
     if not pode_acessar(usuario, '/financeiro', escrever=True):
         formas_leitura = ''.join(
-            f"<tr><td>{escape(forma.get('nome', ''))}</td><td>{escape(forma.get('descricao', ''))}</td></tr>"
+            f"<tr><td><strong>{escape(forma.get('nome', ''))}</strong></td><td>{escape(forma.get('descricao', ''))}</td></tr>"
             for forma in banco_formas_pagamento if forma.get('ativo', True)
         ) or '<tr><td colspan="2" class="muted">Nenhuma forma cadastrada.</td></tr>'
         lancamentos_html = f"<div class='panel'><h3>Formas de pagamento</h3><table><tr><th>Forma</th><th>Descrição</th></tr>{formas_leitura}</table></div>"
         return pagina_com_abas_financeiras(lancamentos_html)
 
     lancamentos_html = f"""
-        <div class="panel"><h3>Formas de pagamento</h3><form method="POST" action="/salvar_forma_pagamento" class="forma-pagamento-form"><div><label>Nome</label><input name="nome" placeholder="Pix, cartão, transferência..." required></div><div><label>Descrição</label><input name="descricao"></div><button type="submit">Adicionar forma</button></form><table><tr><th>Forma</th><th>Descrição</th><th>Ações</th></tr>{formas}</table></div>
+        <div class="panel"><h3>Formas de pagamento</h3><form method="POST" action="/salvar_forma_pagamento" class="forma-pagamento-form"><div><label>Nome</label><input name="nome" placeholder="Pix, cartão, transferência..." required></div><div><label>Descrição</label><input name="descricao"></div><button type="submit">Adicionar forma</button></form><table><thead><tr><th>Forma</th><th>Descrição</th><th style='width:108px;text-align:right;'>Ações</th></tr></thead><tbody>{formas}</tbody></table></div>
     """
     return pagina_com_abas_financeiras(lancamentos_html)
 def campos_permissoes(permissoes=None):
@@ -3983,8 +5026,8 @@ def renderizar_funcionarios(usuario=None):
         status = 'Administrador' if item.get('administrador') else 'Ativo' if item.get('ativo', True) else 'Inativo'
         permissoes_item = campos_permissoes(item.get('permissoes', {}))
         linhas_funcionarios.append(f"""
-            <tr><td>{escape(item.get('nome', ''))}</td><td>{escape(item.get('login', ''))}</td><td>{status}</td>
-            <td><details><summary>Alterar</summary><div class='acoes-menu'>
+            <tr><td><strong>{escape(item.get('nome', ''))}</strong></td><td style='font-family:var(--font-mono);font-size:12px;'>{escape(item.get('login', ''))}</td><td><span class='status'>{status}</span></td>
+            <td style='width:116px;text-align:right;'><details data-titulo='{escape(item.get('nome', ''))}'><summary class='btn-acao-tabela'>Alterar</summary><div class='acoes-menu'>
                 <form method='POST' action='/alterar_funcionario'>
                     <input type='hidden' name='id' value='{escape(item['id'])}'>
                     <label>Nome</label><input name='nome' value='{escape(item.get('nome', ''))}' required>
@@ -3998,10 +5041,10 @@ def renderizar_funcionarios(usuario=None):
         """)
     funcionarios = ''.join(linhas_funcionarios) or '<tr><td colspan="4" class="muted">Nenhum funcionário cadastrado.</td></tr>'
     return pagina_base('/funcionarios', f"""
-        <style>.permissoes-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }} .acoes-menu {{ position:absolute; z-index:3; right:0; width:min(600px,80vw); max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} details {{ position:relative; }}</style>
+        <style>.permissoes-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }}</style>
         <h2>Funcionários e permissões</h2>
         <div class="panel"><h3>Cadastrar funcionário</h3><form method="POST" action="/salvar_funcionario"><div class="linha"><div><label>Nome</label><input name="nome" required></div><div><label>Login</label><input name="login" autocomplete="off" required></div><div><label>Senha (mínimo 10 caracteres)</label><input name="senha" type="password" minlength="10" required></div></div><div class="permissoes-grid">{permissoes_opcoes}</div><button type="submit">Cadastrar funcionário</button></form></div>
-        <div class="panel"><h3>Equipe cadastrada</h3><table><tr><th>Nome</th><th>Login</th><th>Status</th><th>Permissões</th></tr>{funcionarios}</table></div>
+        <div class="panel"><h3>Equipe cadastrada</h3><table><thead><tr><th>Nome</th><th>Login</th><th>Status</th><th style='width:116px;text-align:right;'>Permissões</th></tr></thead><tbody>{funcionarios}</tbody></table></div>
     """, usuario)
 
 def renderizar_inicio(usuario=None):
