@@ -12,6 +12,7 @@ import hmac
 import json
 import secrets
 import threading
+import traceback
 import unicodedata
 import uuid
 from plano_corte import conteudo_plano_corte, ICONE_PLANO, gerar_pdf_plano
@@ -98,6 +99,26 @@ banco_formas_pagamento = dados_geral["formas_pagamento"]
 banco_recebimentos = dados_geral["recebimentos"]
 banco_usuarios = dados_geral["usuarios"]
 banco_auditoria = dados_geral["auditoria"]
+
+def conferir_orcamentos_salvos():
+    """Lista no log os orçamentos cujo item não bate com a soma das partes. Não altera dados."""
+    for orcamento in banco_orcamentos:
+        try:
+            diferenca = 0.0
+            for item in orcamento.get('itens', []):
+                if 'valor_material' not in item:
+                    continue
+                correto = (float(item['valor_material']) + float(item.get('valor_linear_principal', 0))
+                           + sum(float(c.get('valor_total', 0)) for c in item.get('complementos', []))
+                           + sum(float(a.get('valor_total', 0)) for a in item.get('acabamentos', [])))
+                diferenca += float(item.get('valor_total', 0)) - correto
+            if abs(diferenca) > 0.01:
+                print(f"⚠️ REVISAR orçamento {orcamento.get('numero')} - {orcamento.get('cliente_nome')} "
+                      f"({orcamento.get('status')}): itens com diferença de {diferenca:.2f} (sem gordura/desconto)", flush=True)
+        except (ValueError, TypeError, AttributeError) as erro:
+            print(f"⚠️ Não foi possível conferir o orçamento {orcamento.get('numero')}: {erro}", flush=True)
+
+conferir_orcamentos_salvos()
 
 SESSOES = {}
 NUMEROS_ORCAMENTO_RESERVADOS = set()
@@ -227,7 +248,7 @@ def redirecionar(handler, local, limpar_sessao=False):
     handler.end_headers()
 
 def moeda(valor):
-    return f"R$ {float(valor):,.2f}"
+    return "R$ " + f"{float(valor):,.2f}".translate(str.maketrans(",.", ".,"))
 
 def preco_m2_acabamento(acabamento):
     base_id = acabamento.get('material_base_id')
@@ -447,6 +468,12 @@ def gerar_pdf_orcamento(orcamento):
         paragrafo('MATERIAL / ACABAMENTO', titulo_secao),
         paragrafo('VALOR', titulo_secao),
     ]]
+    # A gordura é interna: entra em todos os preços exibidos, para o detalhamento bater com o valor do item.
+    fator_gordura = 1 + float(orcamento.get('gordura_percentual', 0) or 0) / 100
+
+    def preco(valor):
+        return moeda(float(valor or 0) * fator_gordura)
+
     for item in itens:
         comprimento = float(item.get('comprimento', 0) or 0)
         largura = float(item.get('largura', 0) or 0)
@@ -480,19 +507,19 @@ def gerar_pdf_orcamento(orcamento):
 
         componentes = [
             f"<b>Material:</b> {escape(str(item.get('material_nome', 'Material')))}",
-            f"<b>Valor m²:</b> {moeda(item.get('preco_material_m2', 0))}",
+            f"<b>Valor m²:</b> {preco(item.get('preco_material_m2', 0))}",
         ]
         if item.get('unidade_principal') == 'm² + linear':
             componentes = [f"<b>Acabamento principal:</b> {escape(str(item.get('material_nome', 'Acabamento')))}"]
             if item.get('material_base_nome'):
                 componentes.append(f"<b>Material base:</b> {escape(str(item['material_base_nome']))}")
             componentes.extend([
-                f"Área: {area:.2f} m² por peça x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² x {moeda(item.get('preco_material_m2', 0))}/m² = {moeda(item.get('valor_material', 0))}",
-                f"Linear: {comprimento:.2f} m por peça x {quantidade_pecas} = {comprimento * quantidade_pecas:.2f} m x {moeda(item.get('preco_linear_principal', 0))}/m = {moeda(item.get('valor_linear_principal', 0))}",
+                f"Área: {area:.2f} m² por peça x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² x {preco(item.get('preco_material_m2', 0))}/m² = {preco(item.get('valor_material', 0))}",
+                f"Linear: {comprimento:.2f} m por peça x {quantidade_pecas} = {comprimento * quantidade_pecas:.2f} m x {preco(item.get('preco_linear_principal', 0))}/m = {preco(item.get('valor_linear_principal', 0))}",
             ])
         elif complementos:
             componentes.append(
-                f"<b>Peça principal:</b> {area:.2f} m² x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² - {moeda(item.get('valor_material', 0))}"
+                f"<b>Peça principal:</b> {area:.2f} m² x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² - {preco(item.get('valor_material', 0))}"
             )
         for comp in complementos:
             c_unidade = comp.get('unidade', 'm²')
@@ -508,22 +535,22 @@ def gerar_pdf_orcamento(orcamento):
             c_preco_lin = float(comp.get('preco_linear', 0) or 0)
             if c_unidade == 'unidade':
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:g} un. ({moeda(c_preco)}/un.) - {moeda(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:g} un. ({preco(c_preco)}/un.) - {preco(comp.get('valor_total', 0))}"
                 )
             elif c_unidade == 'metro linear':
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:.2f} m ({moeda(c_preco)}/m) - {moeda(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:.2f} m ({preco(c_preco)}/m) - {preco(comp.get('valor_total', 0))}"
                 )
             elif c_unidade == 'm² + linear':
                 detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({moeda(c_preco)}/m²) + "
-                    f"{c_comp * quantidade_pecas:.2f} m ({moeda(c_preco_lin)}/m) - {moeda(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({preco(c_preco)}/m²) + "
+                    f"{c_comp * quantidade_pecas:.2f} m ({preco(c_preco_lin)}/m) - {preco(comp.get('valor_total', 0))}"
                 )
             else:
                 detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({moeda(c_preco)}/m²) - {moeda(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({preco(c_preco)}/m²) - {preco(comp.get('valor_total', 0))}"
                 )
 
         acabamento_principal = ''
@@ -540,15 +567,15 @@ def gerar_pdf_orcamento(orcamento):
                 linear_acabamento = float(acabamento.get('quantidade_linear', 0))
                 componentes.extend([
                     f"<b>{escape(rotulo)}</b> - {escape(str(acabamento.get('descricao', '')))}",
-                    f"Área: {area_acabamento:.2f} m² por peça x {quantidade_pecas} = {area_acabamento * quantidade_pecas:.2f} m² ({moeda(acabamento.get('valor_m2', 0))})",
-                    f"Linear: {linear_acabamento:.2f} m por peça x {quantidade_pecas} = {linear_acabamento * quantidade_pecas:.2f} m ({moeda(acabamento.get('valor_linear', 0))})",
+                    f"Área: {area_acabamento:.2f} m² por peça x {quantidade_pecas} = {area_acabamento * quantidade_pecas:.2f} m² ({preco(acabamento.get('valor_m2', 0))})",
+                    f"Linear: {linear_acabamento:.2f} m por peça x {quantidade_pecas} = {linear_acabamento * quantidade_pecas:.2f} m ({preco(acabamento.get('valor_linear', 0))})",
                 ])
             else:
                 unidade_curta = {'m²': 'm²', 'metro linear': 'm', 'unidade': 'un.'}.get(unidade, unidade)
                 medida_acabamento = float(acabamento.get('quantidade', 0))
                 componentes.append(
                     f"<b>{escape(rotulo)}</b> - {escape(str(acabamento.get('descricao', '')))} "
-                    f"({medida_acabamento:.2f} {escape(unidade_curta)} por peça x {quantidade_pecas} = {medida_acabamento * quantidade_pecas:.2f} {escape(unidade_curta)}) - {moeda(acabamento.get('valor_total', 0))}"
+                    f"({medida_acabamento:.2f} {escape(unidade_curta)} por peça x {quantidade_pecas} = {medida_acabamento * quantidade_pecas:.2f} {escape(unidade_curta)}) - {preco(acabamento.get('valor_total', 0))}"
                 )
         linhas_itens.append([
             paragrafo(str(quantidade_pecas), texto_centro),
@@ -1737,6 +1764,8 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
 
                 const atualizar = () => {{
                     let totalGeral = 0;
+                    let totalComGordura = 0;
+                    const gorduraPercentual = Math.max(0, Number(document.querySelector('[name="gordura_percentual"]').value) || 0);
                     [...itens.querySelectorAll('.item-orcamento')].forEach((item, indice) => {{
                         const nomeItem = item.querySelector('[name="item_descricao"]').value.trim();
                         item.querySelector('.item-titulo-wrap h3').textContent = nomeItem ? `Item ${{indice + 1}} · ${{nomeItem}}` : `Item ${{indice + 1}}`;
@@ -1975,10 +2004,10 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         item.querySelector('.item-resumo-barra').innerHTML = `${{partesBarra.join(' · ')}} · <strong>${{formatarMoeda(totalItem)}}</strong>`;
 
                         totalGeral += totalItem;
+                        totalComGordura += Math.round(totalItem * (1 + gorduraPercentual / 100) * 100) / 100;
                     }});
-                    const gorduraPercentual = Math.max(0, Number(document.querySelector('[name="gordura_percentual"]').value) || 0);
                     const descontoPercentual = Math.max(0, Math.min(100, Number(document.querySelector('[name="desconto_percentual"]').value) || 0));
-                    const subtotalComGordura = totalGeral * (1 + gorduraPercentual / 100);
+                    const subtotalComGordura = totalComGordura;
                     const valorDesconto = subtotalComGordura * descontoPercentual / 100;
                     const totalFinal = subtotalComGordura - valorDesconto;
                     document.getElementById('subtotal-orcamento').textContent = formatarMoeda(subtotalComGordura);
@@ -2074,7 +2103,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         acabamento.addEventListener('change', atualizar);
                         if (dadosAcabamento) {{
                             acabamento.querySelector('.acabamento-select').value = dadosAcabamento.acabamento_id || '';
-                            selLado.value = dadosAcabamento.lado || 'manual';
+                            selLado.value = dadosAcabamento.lado || MODOS_LADO.find(m => m.texto && m.texto === dadosAcabamento.descricao)?.id || 'manual';
                             acabamento.querySelector('.acabamento-descricao').value = dadosAcabamento.descricao || '';
                             acabamento.querySelector('.acabamento-quantidade').value = dadosAcabamento.medida ?? dadosAcabamento.quantidade ?? 1;
                             acabamento.querySelector('.acabamento-largura').value = dadosAcabamento.largura_m ?? 1;
@@ -2603,9 +2632,14 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 self.end_headers()
                 return
 
-            arquivo_pdf = gerar_pdf_orcamento(orcamento)
-            with open(arquivo_pdf, 'rb') as arquivo:
-                conteudo = arquivo.read()
+            try:
+                arquivo_pdf = gerar_pdf_orcamento(orcamento)
+                with open(arquivo_pdf, 'rb') as arquivo:
+                    conteudo = arquivo.read()
+            except Exception:
+                traceback.print_exc()
+                self.pagina_erro(500, 'Não foi possível gerar o PDF deste orçamento.')
+                return
 
             self.send_response(200)
             self.send_header('Content-Type', 'application/pdf')
@@ -2642,7 +2676,27 @@ class MeuServidor(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(pagina.encode("utf-8"))
 
+    def pagina_erro(self, status, mensagem):
+        corpo = (
+            "<!doctype html><meta charset='utf-8'><title>Atenção</title>"
+            "<div style='font-family:sans-serif;max-width:520px;margin:60px auto;padding:0 16px'>"
+            f"<h2>Não foi possível concluir</h2><p>{escape(mensagem)}</p>"
+            "<button onclick='history.back()'>Voltar</button></div>"
+        ).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
     def do_POST(self):
+        try:
+            self.processar_post()
+        except Exception:
+            traceback.print_exc()
+            self.pagina_erro(500, 'Ocorreu um erro interno. Avise o responsável pelo sistema.')
+
+    def processar_post(self):
         tamanho_dados = int(self.headers.get('Content-Length', 0))
         dados_brutos = self.rfile.read(tamanho_dados).decode('utf-8')
         dados = parse_qs(dados_brutos, keep_blank_values=True)
@@ -3342,41 +3396,6 @@ class MeuServidor(SimpleHTTPRequestHandler):
                             'auxiliar': posicao_acabamento < len(acabamentos_aux) and acabamentos_aux[posicao_acabamento] == '1',
                             'quantidade_pecas': qtd_pecas
                         }
-                        total_item += subtotal_c
-
-                    acabamentos = []
-                    acabamentos_ids = dados.get(f'acabamento_id_{indice}', [])
-                    acabamentos_descricoes = dados.get(f'acabamento_descricao_{indice}', [])
-                    acabamentos_quantidades = dados.get(f'acabamento_quantidade_{indice}', [])
-                    acabamentos_larguras = dados.get(f'acabamento_largura_{indice}', [])
-                    acabamentos_aux = dados.get(f'acabamento_aux_{indice}', [])
-                    
-                    if not (len(acabamentos_ids) == len(acabamentos_descricoes) == len(acabamentos_quantidades) == len(acabamentos_larguras)):
-                        raise ValueError('Acabamentos incompletos')
-
-                    for posicao_acabamento, (acabamento_id, detalhe, medida_texto, largura_texto) in enumerate(zip(acabamentos_ids, acabamentos_descricoes, acabamentos_quantidades, acabamentos_larguras)):
-                        acabamento = next((item for item in banco_materiais if item['id'] == acabamento_id and item.get('tipo') in ('acabamento', 'servico')), None)
-                        medida = float(medida_texto)
-                        largura_acabamento = float(largura_texto)
-                        detalhe = detalhe.strip()
-                        if not acabamento or not detalhe or medida <= 0:
-                            raise ValueError('Acabamento inválido')
-                        
-                        unidade = acabamento.get('unidade', 'metro linear')
-                        preco_unitario = preco_m2_acabamento(acabamento)
-                        preco_linear = float(acabamento.get('preco_linear', 0))
-                        largura_cadastrada = float(acabamento.get('largura_m', 0) or 0)
-                        registro_acabamento = {
-                            'acabamento_id': acabamento['id'],
-                            'nome': acabamento['nome'],
-                            'descricao': detalhe,
-                            'unidade': unidade,
-                            'preco_unitario': preco_unitario,
-                            'medida': medida,
-                            'largura_m': largura_acabamento,
-                            'auxiliar': posicao_acabamento < len(acabamentos_aux) and acabamentos_aux[posicao_acabamento] == '1',
-                            'quantidade_pecas': qtd_pecas
-                        }
                         
                         if unidade == 'm² + linear':
                             if largura_cadastrada <= 0 or preco_linear < 0:
@@ -3434,14 +3453,14 @@ class MeuServidor(SimpleHTTPRequestHandler):
             try:
                 entrada_valor = round(float(valor('entrada_valor', '0')), 2)
                 prazo_entrega_dias = int(valor('prazo_entrega_dias', '6'))
-                desconto_percentual = float(valor('desconto_percentual', '0'))
-                gordura_percentual = float(valor('gordura_percentual', '0'))
+                desconto_percentual = float(valor('desconto_percentual') or '0')
+                gordura_percentual = float(valor('gordura_percentual') or '0')
             except ValueError:
                 entrada_valor = -1
                 prazo_entrega_dias = 0
                 desconto_percentual = -1
                 gordura_percentual = -1
-            if not (0 <= desconto_percentual <= 100 and gordura_percentual >= 0):
+            if not (0 <= desconto_percentual <= 100 and 0 <= gordura_percentual <= 100):
                 itens = []
             
             subtotal_itens = round(valor_total, 2)
@@ -3511,6 +3530,9 @@ class MeuServidor(SimpleHTTPRequestHandler):
                     banco_orcamentos.append(dados_orcamento)
                     registrar_auditoria(usuario, 'criou', 'orçamento', numero, f'{cliente["nome"]} - {moeda(total_final)}')
 
+            if not numero_novo:
+                self.pagina_erro(400, 'O orçamento não foi salvo. Confira cliente, medidas, descrições dos acabamentos, forma de pagamento, entrada (não pode passar do total) e prazo.')
+                return
             self.send_response(303)
             self.send_header('Location', '/orcamentos' + (f'?sucesso=1&baixar={numero_novo}' if numero_novo else ''))
             self.end_headers()
