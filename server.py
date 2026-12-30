@@ -12,6 +12,8 @@ import hmac
 import json
 import secrets
 import threading
+import time
+from armazenamento import Armazenamento
 import traceback
 import unicodedata
 import uuid
@@ -57,42 +59,54 @@ def carregar_dados_locais():
         return {k: [] for k in ESTRUTURA_PADRAO}
 
 def carregar_dados():
-    # 1. Tenta puxar primeiro do Firebase
-    if db:
-        try:
-            doc_ref = db.collection('sistema').document('dados_gerais')
-            doc = doc_ref.get()
-            if doc.exists:
-                print("☁️ SUCESSO: Dados carregados diretamente do Firebase!", flush=True)
-                dados_nuvem = doc.to_dict()
-                for chave in ESTRUTURA_PADRAO:
-                    if chave not in dados_nuvem:
-                        dados_nuvem[chave] = []
-                return dados_nuvem
-            else:
-                print("⚠️ Documento não encontrado no Firebase. Subindo dados locais pela primeira vez...", flush=True)
-                dados_iniciais = carregar_dados_locais()
-                doc_ref.set(dados_iniciais)
-                return dados_iniciais
-        except Exception as e:
-            # Parar aqui evita que dados locais antigos sejam gravados por cima da nuvem.
-            print(f"❌ Erro ao buscar do Firebase: {e}", flush=True)
-            raise
-            
-    # 2. Só usa o arquivo local quando não há Firebase configurado
+    # Com Firebase configurado, um erro de leitura interrompe a inicialização:
+    # assim dados locais antigos nunca são gravados por cima da nuvem.
+    if armazenamento:
+        return armazenamento.carregar(carregar_dados_locais, list(ESTRUTURA_PADRAO))
     return carregar_dados_locais()
 
 def salvar_dados():
-    if not db:
-        print("⚠️ Aviso: Sem conexão com Firebase. Dados não foram salvos na nuvem.", flush=True)
-        return
+    global FALHA_GRAVACAO
     try:
-        db.collection('sistema').document('dados_gerais').set(dados_geral)
-        print("☁️ Dados salvos no Firebase com sucesso!", flush=True)
+        if not armazenamento:
+            raise RuntimeError('Sem conexão com o Firebase')
+        armazenamento.salvar(dados_geral)
+        FALHA_GRAVACAO = None
+        return True
     except Exception as e:
+        FALHA_GRAVACAO = datetime.now()
         print(f"❌ Erro ao salvar no Firebase: {e}", flush=True)
+        return False
+
+def aviso_gravacao():
+    if not FALHA_GRAVACAO:
+        return ''
+    return ("<div role='alert' style='background:#b00020;color:#fff;padding:14px 16px;border-radius:8px;margin-bottom:16px'>"
+            "<b>Atenção: há alterações que ainda não foram gravadas na nuvem.</b><br>"
+            "O sistema tenta gravar de novo a cada minuto. Se o aviso continuar, avise o responsável: "
+            "se o servidor reiniciar antes, essas alterações serão perdidas.</div>")
+
+def backup_diario():
+    hoje = datetime.now().strftime('%Y-%m-%d')
+    if armazenamento and not armazenamento.existe_backup(hoje):
+        armazenamento.backup(dados_geral, hoje)
+        armazenamento.limpar_backups_antigos()
+        print(f"💾 Backup diário {hoje} criado.", flush=True)
+
+def manutencao():
+    """Regrava o que falhou (a cada minuto) e garante o backup do dia."""
+    while True:
+        try:
+            if FALHA_GRAVACAO and armazenamento:
+                salvar_dados()
+            backup_diario()
+        except Exception as e:
+            print(f"❌ Erro na manutenção automática: {e}", flush=True)
+        time.sleep(60)
 
 # --- INICIALIZAÇÃO DOS DADOS ---
+FALHA_GRAVACAO = None
+armazenamento = Armazenamento(db) if db else None
 dados_geral = carregar_dados()
 banco_clientes = dados_geral["clientes"]
 banco_materiais = dados_geral["materiais"]
@@ -149,14 +163,66 @@ def orcamentos_com_erro():
     return encontrados
 
 def fazer_backup():
-    if not db:
+    if not armazenamento:
         return False
     try:
-        db.collection('backups').document(datetime.now().strftime('%Y%m%d_%H%M%S')).set(dados_geral)
+        armazenamento.backup(dados_geral, datetime.now().strftime('%Y%m%d_%H%M%S') + '_correcao')
         return True
     except Exception as erro:
         print(f"❌ Erro ao criar backup: {erro}", flush=True)
         return False
+
+def validar_backup(dados):
+    """Impede restaurar um arquivo errado ou que deixe o sistema sem administrador."""
+    if not isinstance(dados, dict):
+        raise ValueError('Este arquivo não é um backup do sistema.')
+    for chave in ESTRUTURA_PADRAO:
+        # listas vazias podem não existir em backups antigos, mas estas três são obrigatórias
+        if chave in ('clientes', 'orcamentos', 'usuarios') and chave not in dados:
+            raise ValueError(f'O backup não contém "{chave}".')
+        lista = dados.get(chave, [])
+        if not isinstance(lista, list) or not all(isinstance(r, dict) for r in lista):
+            raise ValueError(f'A parte "{chave}" do backup está danificada.')
+    if not any(u.get('administrador') and u.get('ativo', True) and u.get('senha_hash') for u in dados['usuarios']):
+        raise ValueError('O backup não tem um administrador ativo.')
+
+def restaurar_dados(novo, usuario, origem):
+    validar_backup(novo)
+    if not armazenamento:
+        raise ValueError('Sem conexão com o Firebase.')
+    # Antes de substituir, guarda o estado atual para poder desfazer.
+    armazenamento.backup(dados_geral, datetime.now().strftime('%Y%m%d_%H%M%S') + '_antes_restauracao')
+    for chave in set(dados_geral) | set(novo) | set(ESTRUTURA_PADRAO):
+        if chave in ESTRUTURA_PADRAO or isinstance(dados_geral.get(chave), list):
+            # altera a lista no lugar, porque o resto do sistema aponta para ela
+            dados_geral.setdefault(chave, [])[:] = novo.get(chave, [])
+        elif chave in novo:
+            dados_geral[chave] = novo[chave]
+        else:
+            dados_geral.pop(chave)
+    armazenamento.redefinir_ordem()
+    registrar_auditoria(usuario, 'restaurou backup', 'sistema', origem)
+
+def renderizar_restauracao(usuario):
+    ids = armazenamento.listar_backups() if armazenamento else []
+    opcoes = ''.join(f"<option value='{escape(i)}'>{escape(i)}</option>" for i in ids)
+    conteudo = f"""<h2>Restaurar backup</h2>
+    <div class='panel'><p><b>Atenção:</b> os dados atuais serão substituídos. Tudo que foi feito depois do backup escolhido sai do sistema.
+    Uma cópia do estado atual é salva antes, com o final "antes_restauracao". Faça isso com ninguém usando o sistema.</p>
+    <form method='post' action='/restaurar' id='form-restaurar'>
+      <label>Backup salvo no Firebase</label><select name='backup'><option value=''>Escolha...</option>{opcoes}</select>
+      <label>Ou um arquivo baixado no computador (.json)</label><input type='file' id='arquivo' accept='.json'>
+      <textarea name='conteudo' hidden></textarea>
+      <label>Digite RESTAURAR para confirmar</label><input name='confirmacao' autocomplete='off' required>
+      <p><button type='submit'>Restaurar</button></p>
+    </form></div>
+    <script>
+    document.getElementById('arquivo').addEventListener('change', async e => {{
+        const arquivo = e.target.files[0];
+        document.querySelector('[name=conteudo]').value = arquivo ? await arquivo.text() : '';
+    }});
+    </script>"""
+    return pagina_base('/historico', conteudo, usuario)
 
 def corrigir_orcamentos(usuario):
     for orcamento, novo in orcamentos_com_erro():
@@ -174,16 +240,13 @@ def renderizar_correcao(usuario):
         f"<td>{escape(o.get('status', ''))}</td><td>{moeda(o.get('valor_total', 0))}</td><td><b>{moeda(n['valor_total'])}</b></td>"
         f"<td>{'Entrada maior que o novo total' if float(o.get('entrada_valor', 0) or 0) > n['valor_total'] else ''}</td></tr>"
         for o, n in orcamentos_com_erro())
-    tamanhos = ''.join(
-        f"<li>{escape(chave)}: {len(json.dumps(valor, ensure_ascii=False, default=str).encode('utf-8')) / 1024:.0f} KB</li>"
-        for chave, valor in dados_geral.items())
     tabela = (
         "<table><tr><th>Número</th><th>Cliente</th><th>Status</th><th>Salvo</th><th>Correto</th><th>Atenção</th></tr>"
         f"{linhas}</table><form method='post' action='/corrigir_orcamentos'>"
         "<p><button type='submit'>Fazer backup e corrigir todos</button></p></form>"
     ) if linhas else "<p>Nenhum orçamento com diferença.</p>"
     return pagina_base('/historico', f"<h2>Correção de orçamentos</h2><div class='panel' style='overflow-x:auto'>{tabela}</div>"
-                       f"<h3>Tamanho aproximado dos dados (limite do documento: cerca de 1.024 KB)</h3><ul>{tamanhos}</ul>", usuario)
+                       "<p><a href='/backup' download>Baixar cópia completa dos dados</a> (guarde em local seguro: contém dados de clientes).</p><p><a href='/restaurar'>Restaurar um backup</a></p>", usuario)
 
 SESSOES = {}
 NUMEROS_ORCAMENTO_RESERVADOS = set()
@@ -899,7 +962,7 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
                     <div class="topo-titulo"><img src="/logo.png" alt="Catalão Mármores e Granitos" class="logo-topo"><strong>Gestão de operações</strong></div>
                     <div class="topo-meta"><span class="indicador">Sistema ativo</span>{sessao_usuario}<time>{datetime.now().strftime('%d/%m/%Y')}</time></div>
                 </header>
-                <section class="conteudo">{conteudo}</section>
+                <section class="conteudo">{aviso_gravacao()}{conteudo}</section>
             </main>
         </div>
         <style>
@@ -2716,6 +2779,30 @@ class MeuServidor(SimpleHTTPRequestHandler):
             self.wfile.write(conteudo)
             return
 
+        if caminho == '/restaurar':
+            if not usuario.get('administrador'):
+                self.send_error(403, 'Apenas administradores')
+                return
+            corpo = renderizar_restauracao(usuario).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+
+        if caminho == '/backup':
+            if not usuario.get('administrador'):
+                self.send_error(403, 'Apenas administradores')
+                return
+            corpo = json.dumps(dados_geral, ensure_ascii=False, default=str).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Disposition', f"attachment; filename=backup_{datetime.now():%Y-%m-%d}.json")
+            self.send_header('Content-Length', str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+
         if caminho == '/corrigir_orcamentos':
             if not usuario.get('administrador'):
                 self.send_error(403, 'Apenas administradores')
@@ -2853,6 +2940,28 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 return
             corrigir_orcamentos(usuario)
             redirecionar(self, '/corrigir_orcamentos')
+            return
+
+        if caminho == '/restaurar':
+            if not usuario.get('administrador'):
+                self.send_error(403, 'Apenas administradores')
+                return
+            escolhido, arquivo = valor('backup'), valor('conteudo')
+            if valor('confirmacao').strip() != 'RESTAURAR' or bool(escolhido) == bool(arquivo):
+                self.pagina_erro(400, 'Nada foi alterado. Escolha um backup OU um arquivo e digite RESTAURAR.')
+                return
+            try:
+                if escolhido:
+                    if not armazenamento or escolhido not in armazenamento.listar_backups():
+                        raise ValueError('Backup não encontrado.')
+                    novo = armazenamento.ler_backup(escolhido)
+                else:
+                    novo = json.loads(arquivo.lstrip('\ufeff'))
+                restaurar_dados(novo, usuario, escolhido or 'arquivo enviado')
+            except ValueError as erro:
+                self.pagina_erro(400, f'Nada foi alterado. {erro}')
+                return
+            redirecionar(self, '/inicio')
             return
 
         if caminho == '/plano_pdf':
@@ -3634,5 +3743,6 @@ if __name__ == '__main__':
     endereco = ('0.0.0.0', porta)
     servidor = ThreadingHTTPServer(endereco, MeuServidor)
     servidor.daemon_threads = True
+    threading.Thread(target=manutencao, daemon=True).start()
     print(f"Sistema online na porta {porta}...")
     servidor.serve_forever()
