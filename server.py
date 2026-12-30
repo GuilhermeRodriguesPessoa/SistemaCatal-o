@@ -117,6 +117,128 @@ banco_formas_pagamento = dados_geral["formas_pagamento"]
 banco_recebimentos = dados_geral["recebimentos"]
 banco_usuarios = dados_geral["usuarios"]
 banco_auditoria = dados_geral["auditoria"]
+if not isinstance(dados_geral.get("rascunhos_orcamento"), dict):
+    dados_geral["rascunhos_orcamento"] = {}
+banco_rascunhos_orcamento = dados_geral["rascunhos_orcamento"]
+
+MAX_RASCUNHOS_POR_VENDEDOR = 10
+MAX_ITENS_RASCUNHO = 150
+
+def _limpar_texto_rascunho(valor, limite=300):
+    return str(valor or '').strip()[:limite]
+
+def listar_rascunhos_vendedor(usuario):
+    if not usuario:
+        return []
+    uid = str(usuario.get('id', ''))
+    lista = banco_rascunhos_orcamento.get(uid)
+    if not isinstance(lista, list):
+        return []
+    return sorted(
+        [r for r in lista if isinstance(r, dict) and r.get('id')],
+        key=lambda r: str(r.get('atualizado_em', '')),
+        reverse=True,
+    )
+
+def obter_rascunho_vendedor(usuario, rascunho_id):
+    if not usuario or not rascunho_id:
+        return None
+    return next((r for r in listar_rascunhos_vendedor(usuario) if r.get('id') == rascunho_id), None)
+
+def salvar_rascunho_vendedor(usuario, rascunho_id, payload):
+    if not usuario or not rascunho_id or not isinstance(payload, dict):
+        return None
+    uid = str(usuario.get('id', ''))
+    rid = _limpar_texto_rascunho(rascunho_id, 64)
+    if not rid:
+        return None
+    itens_brutos = payload.get('itens') if isinstance(payload.get('itens'), list) else []
+    itens_limpos = []
+    for it in itens_brutos[:MAX_ITENS_RASCUNHO]:
+        if not isinstance(it, dict):
+            continue
+        comps = [
+            {
+                'adicional_id': _limpar_texto_rascunho(c.get('adicional_id'), 80),
+                'lado': _limpar_texto_rascunho(c.get('lado'), 40),
+                'descricao': _limpar_texto_rascunho(c.get('descricao'), 160),
+                'medida': _limpar_texto_rascunho(c.get('medida'), 32),
+                'largura': _limpar_texto_rascunho(c.get('largura'), 32),
+            }
+            for c in (it.get('complementos') if isinstance(it.get('complementos'), list) else [])[:50]
+            if isinstance(c, dict)
+        ]
+        acabs = [
+            {
+                'acabamento_id': _limpar_texto_rascunho(a.get('acabamento_id'), 80),
+                'lado': _limpar_texto_rascunho(a.get('lado'), 40),
+                'descricao': _limpar_texto_rascunho(a.get('descricao'), 160),
+                'medida': _limpar_texto_rascunho(a.get('medida'), 32),
+                'largura_m': _limpar_texto_rascunho(a.get('largura_m'), 32),
+                'auxiliar': bool(a.get('auxiliar')),
+            }
+            for a in (it.get('acabamentos') if isinstance(it.get('acabamentos'), list) else [])[:50]
+            if isinstance(a, dict)
+        ]
+        itens_limpos.append({
+            'descricao': _limpar_texto_rascunho(it.get('descricao'), 200),
+            'ambiente': _limpar_texto_rascunho(it.get('ambiente'), 100),
+            'material_id': _limpar_texto_rascunho(it.get('material_id'), 80),
+            'comprimento': _limpar_texto_rascunho(it.get('comprimento'), 32),
+            'largura': _limpar_texto_rascunho(it.get('largura'), 32),
+            'observacao_item': _limpar_texto_rascunho(it.get('observacao_item'), 300),
+            'quantidade_pecas': _limpar_texto_rascunho(it.get('quantidade_pecas'), 16) or '1',
+            'complementos': comps,
+            'acabamentos': acabs,
+        })
+    try:
+        total_estimado = round(max(0.0, float(payload.get('total_estimado') or 0)), 2)
+    except (ValueError, TypeError):
+        total_estimado = 0.0
+    agora = datetime.now().isoformat(timespec='seconds')
+    cliente_id = _limpar_texto_rascunho(payload.get('cliente_id'), 80)
+    cliente_obj = next((c for c in banco_clientes if c.get('id') == cliente_id), None)
+    registro = {
+        'id': rid,
+        'vendedor_id': uid,
+        'cliente_id': cliente_id,
+        'cliente_nome': cliente_obj['nome'] if cliente_obj else _limpar_texto_rascunho(payload.get('cliente_nome'), 160),
+        'busca_cliente': _limpar_texto_rascunho(payload.get('busca_cliente'), 120),
+        'forma_pagamento_id': _limpar_texto_rascunho(payload.get('forma_pagamento_id'), 80),
+        'entrada_valor': _limpar_texto_rascunho(payload.get('entrada_valor'), 32) or '0',
+        'prazo_entrega_dias': _limpar_texto_rascunho(payload.get('prazo_entrega_dias'), 16) or '6',
+        'desconto_percentual': _limpar_texto_rascunho(payload.get('desconto_percentual'), 16) or '0',
+        'gordura_percentual': _limpar_texto_rascunho(payload.get('gordura_percentual'), 16) or '0',
+        'observacoes': _limpar_texto_rascunho(payload.get('observacoes'), 1000),
+        'orcamento_numero': _limpar_texto_rascunho(payload.get('orcamento_numero'), 64),
+        'total_estimado': total_estimado,
+        'qtd_pecas': len(itens_limpos),
+        'itens': itens_limpos,
+        'atualizado_em': agora,
+    }
+    atuais = [r for r in listar_rascunhos_vendedor(usuario) if r.get('id') != rid]
+    atuais.insert(0, registro)
+    banco_rascunhos_orcamento[uid] = atuais[:MAX_RASCUNHOS_POR_VENDEDOR]
+    dados_geral["rascunhos_orcamento"] = banco_rascunhos_orcamento
+    salvar_dados()
+    return registro
+
+def excluir_rascunho_vendedor(usuario, rascunho_id):
+    if not usuario or not rascunho_id:
+        return False
+    uid = str(usuario.get('id', ''))
+    rid = _limpar_texto_rascunho(rascunho_id, 64)
+    atuais = listar_rascunhos_vendedor(usuario)
+    novos = [r for r in atuais if r.get('id') != rid]
+    if len(novos) == len(atuais):
+        return False
+    if novos:
+        banco_rascunhos_orcamento[uid] = novos
+    else:
+        banco_rascunhos_orcamento.pop(uid, None)
+    dados_geral["rascunhos_orcamento"] = banco_rascunhos_orcamento
+    salvar_dados()
+    return True
 
 def calcular_correcao(orcamento):
     """Refaz os totais a partir das partes já salvas (preços da época). Retorna None se estiver certo."""
@@ -536,18 +658,82 @@ def gerar_pdf_orcamento(orcamento):
         paragrafo('MATERIAL / ACABAMENTO', titulo_secao),
         paragrafo('VALOR', titulo_secao),
     ]]
-    # A gordura é interna: entra em todos os preços exibidos, para o detalhamento bater com o valor do item.
+    # A gordura é interna e sem limite de 100%: distribuímos proporcionalmente com fechamento exato ao centavo
+    # em todos os itens, componentes e preços unitários, para que nenhuma conta deixe dúvida no cliente.
     fator_gordura = 1 + float(orcamento.get('gordura_percentual', 0) or 0) / 100
+
+    def distribuir_centavos(total_alvo, valores_base):
+        total_centavos = int(round(float(total_alvo or 0) * 100))
+        bases = [max(0.0, float(v or 0)) for v in valores_base]
+        if not bases:
+            return []
+        soma_base = sum(bases)
+        if soma_base <= 0:
+            return [0.0 for _ in bases]
+        cotas_exatas = [total_centavos * (b / soma_base) for b in bases]
+        pisos = [int(c) for c in cotas_exatas]
+        restante = total_centavos - sum(pisos)
+        if restante > 0:
+            ordem = sorted(range(len(bases)), key=lambda i: (cotas_exatas[i] - pisos[i], bases[i]), reverse=True)
+            for idx in ordem[:restante]:
+                pisos[idx] += 1
+        elif restante < 0:
+            ordem = sorted(range(len(bases)), key=lambda i: (cotas_exatas[i] - pisos[i], -bases[i]))
+            for idx in ordem[:-restante]:
+                pisos[idx] -= 1
+        return [p / 100.0 for p in pisos]
+
+    subtotal_alvo_pdf = round(float(orcamento.get('subtotal_com_gordura', orcamento.get('subtotal_itens', orcamento['valor_total'])) or 0), 2)
+    totais_itens_base = [float(it.get('valor_total_com_gordura', it.get('valor_total', 0)) or 0) for it in itens]
+    totais_itens_exibidos = distribuir_centavos(subtotal_alvo_pdf, totais_itens_base) if abs(sum(totais_itens_base) - subtotal_alvo_pdf) > 0.005 else [round(v, 2) for v in totais_itens_base]
 
     def preco(valor):
         return moeda(float(valor or 0) * fator_gordura)
 
-    for item in itens:
+    def preco_unit(valor_distribuido, qtd_total, fallback_unit):
+        if qtd_total and qtd_total > 0 and valor_distribuido > 0:
+            return moeda(valor_distribuido / qtd_total)
+        return preco(fallback_unit)
+
+    for indice_pdf, item in enumerate(itens):
         comprimento = float(item.get('comprimento', 0) or 0)
         largura = float(item.get('largura', 0) or 0)
         area = float(item.get('area_m2', comprimento * largura) or 0)
         quantidade_pecas = int(item.get('quantidade_pecas', 1) or 1)
         complementos = item.get('complementos') or []
+        acabamentos_item = item.get('acabamentos') or []
+        item_total_exibido = totais_itens_exibidos[indice_pdf] if indice_pdf < len(totais_itens_exibidos) else round(float(item.get('valor_total_com_gordura', item.get('valor_total', 0)) or 0), 2)
+
+        # Distribui o valor final da peça proporcionalmente entre cada componente, batendo centavo por centavo.
+        bases_comp_item = [float(item.get('valor_material', 0) or 0)]
+        tem_linear_principal = item.get('unidade_principal') == 'm² + linear'
+        if tem_linear_principal:
+            bases_comp_item.append(float(item.get('valor_linear_principal', 0) or 0))
+        for comp in complementos:
+            bases_comp_item.append(float(comp.get('valor_total', 0) or 0))
+        for acabamento in acabamentos_item:
+            if acabamento.get('unidade', 'metro linear') == 'm² + linear':
+                bases_comp_item.append(float(acabamento.get('valor_m2', 0) or 0))
+                bases_comp_item.append(float(acabamento.get('valor_linear', 0) or 0))
+            else:
+                bases_comp_item.append(float(acabamento.get('valor_total', 0) or 0))
+        partes_dist = distribuir_centavos(item_total_exibido, bases_comp_item)
+        cursor = 0
+        valor_mat_dist = partes_dist[cursor]; cursor += 1
+        valor_lin_dist = 0.0
+        if tem_linear_principal:
+            valor_lin_dist = partes_dist[cursor]; cursor += 1
+        comps_dist = []
+        for _ in complementos:
+            comps_dist.append(partes_dist[cursor]); cursor += 1
+        acabs_dist = []
+        for acabamento in acabamentos_item:
+            if acabamento.get('unidade', 'metro linear') == 'm² + linear':
+                v_m2_d = partes_dist[cursor]; cursor += 1
+                v_lin_d = partes_dist[cursor]; cursor += 1
+                acabs_dist.append((v_m2_d, v_lin_d))
+            else:
+                acabs_dist.append(partes_dist[cursor]); cursor += 1
 
         descricao = f"<b>{escape(str(item.get('descricao', 'Item')))}</b>"
         descricao += f"<br/>Quantidade de peças iguais: {quantidade_pecas}"
@@ -570,26 +756,30 @@ def gerar_pdf_orcamento(orcamento):
                     descricao += f"<br/>• {escape(c_rotulo)}: {c_comp:.2f} m x {quantidade_pecas} = {c_comp * quantidade_pecas:.2f} m"
                 else:
                     descricao += f"<br/>• {escape(c_rotulo)}: {c_comp:.2f} m x {c_larg:.2f} m ({c_area * quantidade_pecas:.2f} m²)"
+        if item.get('ambiente'):
+            descricao += f"<br/>Ambiente: {escape(str(item['ambiente']))}"
         if item.get('observacao_item'):
             descricao += f"<br/>Obs. da peça: {escape(str(item['observacao_item']))}"
 
+        area_total_item = area * quantidade_pecas
+        comp_total_item = comprimento * quantidade_pecas
         componentes = [
             f"<b>Material:</b> {escape(str(item.get('material_nome', 'Material')))}",
-            f"<b>Valor m²:</b> {preco(item.get('preco_material_m2', 0))}",
+            f"<b>Valor m²:</b> {preco_unit(valor_mat_dist, area_total_item, item.get('preco_material_m2', 0))}",
         ]
-        if item.get('unidade_principal') == 'm² + linear':
+        if tem_linear_principal:
             componentes = [f"<b>Acabamento principal:</b> {escape(str(item.get('material_nome', 'Acabamento')))}"]
             if item.get('material_base_nome'):
                 componentes.append(f"<b>Material base:</b> {escape(str(item['material_base_nome']))}")
             componentes.extend([
-                f"Área: {area:.2f} m² por peça x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² x {preco(item.get('preco_material_m2', 0))}/m² = {preco(item.get('valor_material', 0))}",
-                f"Linear: {comprimento:.2f} m por peça x {quantidade_pecas} = {comprimento * quantidade_pecas:.2f} m x {preco(item.get('preco_linear_principal', 0))}/m = {preco(item.get('valor_linear_principal', 0))}",
+                f"Área: {area:.2f} m² por peça x {quantidade_pecas} = {area_total_item:.2f} m² x {preco_unit(valor_mat_dist, area_total_item, item.get('preco_material_m2', 0))}/m² = {moeda(valor_mat_dist)}",
+                f"Linear: {comprimento:.2f} m por peça x {quantidade_pecas} = {comp_total_item:.2f} m x {preco_unit(valor_lin_dist, comp_total_item, item.get('preco_linear_principal', 0))}/m = {moeda(valor_lin_dist)}",
             ])
-        elif complementos:
+        elif complementos or acabamentos_item:
             componentes.append(
-                f"<b>Peça principal:</b> {area:.2f} m² x {quantidade_pecas} = {area * quantidade_pecas:.2f} m² - {preco(item.get('valor_material', 0))}"
+                f"<b>Peça principal:</b> {area:.2f} m² x {quantidade_pecas} = {area_total_item:.2f} m² - {moeda(valor_mat_dist)}"
             )
-        for comp in complementos:
+        for comp, val_comp_dist in zip(complementos, comps_dist):
             c_unidade = comp.get('unidade', 'm²')
             c_nome_raw = str(comp.get('nome', 'Adicional'))
             c_detalhe_raw = str(comp.get('descricao', '')).strip()
@@ -602,27 +792,33 @@ def gerar_pdf_orcamento(orcamento):
             c_preco = float(comp.get('preco_material_m2', 0) or 0)
             c_preco_lin = float(comp.get('preco_linear', 0) or 0)
             if c_unidade == 'unidade':
+                qtd_c_tot = c_comp * quantidade_pecas
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:g} un. ({preco(c_preco)}/un.) - {preco(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {qtd_c_tot:g} un. ({preco_unit(val_comp_dist, qtd_c_tot, c_preco)}/un.) - {moeda(val_comp_dist)}"
                 )
             elif c_unidade == 'metro linear':
+                comp_c_tot = c_comp * quantidade_pecas
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {c_comp * quantidade_pecas:.2f} m ({preco(c_preco)}/m) - {preco(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {comp_c_tot:.2f} m ({preco_unit(val_comp_dist, comp_c_tot, c_preco)}/m) - {moeda(val_comp_dist)}"
                 )
             elif c_unidade == 'm² + linear':
+                area_c_tot = c_area * quantidade_pecas
+                comp_c_tot = c_comp * quantidade_pecas
+                c_m2_dist, c_lin_dist = distribuir_centavos(val_comp_dist, [comp.get('valor_m2', 0), comp.get('valor_linear', 0)])
                 detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({preco(c_preco)}/m²) + "
-                    f"{c_comp * quantidade_pecas:.2f} m ({preco(c_preco_lin)}/m) - {preco(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{area_c_tot:.2f} m² ({preco_unit(c_m2_dist, area_c_tot, c_preco)}/m²) + "
+                    f"{comp_c_tot:.2f} m ({preco_unit(c_lin_dist, comp_c_tot, c_preco_lin)}/m) - {moeda(val_comp_dist)}"
                 )
             else:
+                area_c_tot = c_area * quantidade_pecas
                 detalhe_mat = f"{c_mat} - " if not comp.get('mesmo_material', True) and c_mat else ""
                 componentes.append(
-                    f"<b>{c_rotulo}:</b> {detalhe_mat}{c_area * quantidade_pecas:.2f} m² ({preco(c_preco)}/m²) - {preco(comp.get('valor_total', 0))}"
+                    f"<b>{c_rotulo}:</b> {detalhe_mat}{area_c_tot:.2f} m² ({preco_unit(val_comp_dist, area_c_tot, c_preco)}/m²) - {moeda(val_comp_dist)}"
                 )
 
         acabamento_principal = ''
-        for acabamento in item.get('acabamentos', []):
+        for acabamento, val_acab_dist in zip(acabamentos_item, acabs_dist):
             unidade = acabamento.get('unidade', 'metro linear')
             nome_acabamento = str(acabamento.get('nome', 'Serviço'))
             if acabamento.get('auxiliar') and acabamento_principal:
@@ -633,23 +829,24 @@ def gerar_pdf_orcamento(orcamento):
             if unidade == 'm² + linear':
                 area_acabamento = float(acabamento.get('quantidade_m2', 0))
                 linear_acabamento = float(acabamento.get('quantidade_linear', 0))
+                v_m2_d, v_lin_d = val_acab_dist
                 componentes.extend([
                     f"<b>{escape(rotulo)}</b> - {escape(str(acabamento.get('descricao', '')))}",
-                    f"Área: {area_acabamento:.2f} m² por peça x {quantidade_pecas} = {area_acabamento * quantidade_pecas:.2f} m² ({preco(acabamento.get('valor_m2', 0))})",
-                    f"Linear: {linear_acabamento:.2f} m por peça x {quantidade_pecas} = {linear_acabamento * quantidade_pecas:.2f} m ({preco(acabamento.get('valor_linear', 0))})",
+                    f"Área: {area_acabamento:.2f} m² por peça x {quantidade_pecas} = {area_acabamento * quantidade_pecas:.2f} m² ({moeda(v_m2_d)})",
+                    f"Linear: {linear_acabamento:.2f} m por peça x {quantidade_pecas} = {linear_acabamento * quantidade_pecas:.2f} m ({moeda(v_lin_d)})",
                 ])
             else:
                 unidade_curta = {'m²': 'm²', 'metro linear': 'm', 'unidade': 'un.'}.get(unidade, unidade)
                 medida_acabamento = float(acabamento.get('quantidade', 0))
                 componentes.append(
                     f"<b>{escape(rotulo)}</b> - {escape(str(acabamento.get('descricao', '')))} "
-                    f"({medida_acabamento:.2f} {escape(unidade_curta)} por peça x {quantidade_pecas} = {medida_acabamento * quantidade_pecas:.2f} {escape(unidade_curta)}) - {preco(acabamento.get('valor_total', 0))}"
+                    f"({medida_acabamento:.2f} {escape(unidade_curta)} por peça x {quantidade_pecas} = {medida_acabamento * quantidade_pecas:.2f} {escape(unidade_curta)}) - {moeda(val_acab_dist)}"
                 )
         linhas_itens.append([
             paragrafo(str(quantidade_pecas), texto_centro),
             Paragraph(descricao, texto),
             Paragraph('<br/>'.join(componentes), texto),
-            paragrafo(moeda(item.get('valor_total_com_gordura', item.get('valor_total', 0))), valor_negrito),
+            paragrafo(moeda(item_total_exibido), valor_negrito),
         ])
 
     larguras_coluna = [40, 142, 260, largura_tabela - 442]
@@ -890,7 +1087,6 @@ def pagina_base(aba_ativa, conteudo, usuario=None):
         <div class="app">
             <aside class="sidebar">
                 <a class="marca" href="/inicio">
-                    <span class="marca-simbolo">CMG</span>
                     <span class="marca-texto"><strong>Catalão Mármores e Granitos</strong><span>Sistema de gestão</span></span>
                 </a>
                 <div class="nav-titulo">GESTÃO</div>
@@ -1341,9 +1537,24 @@ def renderizar_historico(usuario=None, ordem='recentes'):
             acoes_status = f"<form method='POST' action='/aprovar_orcamento'><input type='hidden' name='numero' value='{numero}'><button class='secondary' type='submit'>Aprovar e iniciar produção</button></form>"
         elif status == 'Em produção':
             acoes_status = f"<form method='POST' action='/concluir_orcamento'><input type='hidden' name='numero' value='{numero}'><button type='submit'>Marcar como concluído</button></form>"
+        gordura_pct = float(orcamento.get('gordura_percentual', 0) or 0)
+        subtotal_base_hist = float(orcamento.get('subtotal_itens', 0) or 0)
+        subtotal_gord_hist = float(orcamento.get('subtotal_com_gordura', 0) or 0)
+        if subtotal_gord_hist > 0 and subtotal_base_hist > 0:
+            valor_gordura_hist = max(0.0, round(subtotal_gord_hist - subtotal_base_hist, 2))
+        elif gordura_pct > 0:
+            total_bruto_hist = float(orcamento.get('valor_total', 0) or 0) + float(orcamento.get('desconto_valor', 0) or 0)
+            valor_gordura_hist = max(0.0, round(total_bruto_hist - (total_bruto_hist / (1 + gordura_pct / 100)), 2))
+        else:
+            valor_gordura_hist = 0.0
+        gordura_txt = f"{gordura_pct:g}%".replace('.', ',')
+        classe_margem = 'tag-margem alta' if gordura_pct > 100 else ('tag-margem' if gordura_pct > 0 else 'tag-margem zero')
+        detalhe_margem = f"<br><small class='margem-valor'>+{moeda(valor_gordura_hist)}</small>" if gordura_pct > 0 and valor_gordura_hist > 0 else ''
+        celula_margem = f"<span class='{classe_margem}'>{gordura_txt}</span>{detalhe_margem}"
         linhas.append(f"""
             <tr><td>{escape(orcamento['cliente_nome'])}</td><td>{numero}{revisao}</td><td>{escape(orcamento.get('material_nome', '-'))}</td>
             <td>{len(orcamento.get('itens', [])) or 1}</td><td>{moeda(orcamento['valor_total'])}</td>
+            <td>{celula_margem}</td>
             <td><span class='status'>{escape(status_exibicao)}</span>{revisado_por}</td>
             <td><a class='link' href='/emitir_orcamento?id={numero}' target='_blank'>PDF</a></td>
             <td><details><summary>Ações</summary><div class='acoes-menu'>
@@ -1361,14 +1572,22 @@ def renderizar_historico(usuario=None, ordem='recentes'):
                 </form>
             </div></details></td></tr>
         """)
-    linhas = ''.join(linhas) or '<tr><td colspan="8" class="muted">Nenhum orçamento registrado.</td></tr>'
+    linhas = ''.join(linhas) or '<tr><td colspan="9" class="muted">Nenhum orçamento registrado.</td></tr>'
 
     if not pode_acessar(usuario, '/historico', escrever=True):
+        def _celula_margem_leitura(it):
+            gp = float(it.get('gordura_percentual', 0) or 0)
+            sb = float(it.get('subtotal_itens', 0) or 0)
+            sg = float(it.get('subtotal_com_gordura', 0) or 0)
+            vg = max(0.0, round(sg - sb, 2)) if (sg > 0 and sb > 0) else 0.0
+            gt = f"{gp:g}%".replace('.', ',')
+            det = f"<br><small style='color:#53645c;'>+{moeda(vg)}</small>" if (gp > 0 and vg > 0) else ''
+            return f"<strong>{gt}</strong>{det}" if gp > 0 else gt
         linhas_leitura = ''.join(
-            f"<tr><td>{escape(item.get('cliente_nome', ''))}</td><td>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td>{len(item.get('itens', [])) or 1}</td><td>{moeda(item.get('valor_total', 0))}</td><td>{item.get('gordura_percentual', 0):g}%</td><td>{escape(item.get('status', 'Em análise'))}</td><td><a class='link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}'>PDF</a></td></tr>"
+            f"<tr><td>{escape(item.get('cliente_nome', ''))}</td><td>{escape(numero_orcamento_exibicao(item))}</td><td>{escape(item.get('material_nome', '-'))}</td><td>{len(item.get('itens', [])) or 1}</td><td>{moeda(item.get('valor_total', 0))}</td><td>{_celula_margem_leitura(item)}</td><td>{escape(item.get('status', 'Em análise'))}</td><td><a class='link' href='/emitir_orcamento?id={escape(item.get('numero', ''))}'>PDF</a></td></tr>"
             for item in orcamentos_ordenados
         ) or '<tr><td colspan="8" class="muted">Nenhum orçamento registrado.</td></tr>'
-        return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Gordura</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
+        return pagina_base('/historico', f"<h2>Histórico de orçamentos</h2>{filtro_ordem}<div class='busca-cadastro'><input type='search' data-filtro-local='#lista-historico' placeholder='Buscar cliente, número, material ou status'></div><div class='panel'><table id='lista-historico'><tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th></tr>{linhas_leitura}</table></div>", usuario)
     auditoria = ''.join(
         f"<tr><td>{escape(item.get('data_hora', ''))}</td><td>{escape(item.get('usuario_nome', ''))}</td><td>{escape(item.get('acao', ''))}</td><td>{escape(item.get('entidade', ''))} {escape(item.get('entidade_id', ''))}</td><td>{escape(item.get('detalhes', ''))}</td></tr>"
         for item in reversed(banco_auditoria[-30:])
@@ -1377,13 +1596,13 @@ def renderizar_historico(usuario=None, ordem='recentes'):
     return pagina_base(
         "/historico",
         f"""
-        <style>.acoes-menu {{ position:absolute; z-index:3; right:0; min-width:280px; max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }} .recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #d5e4dc; border-left:4px solid var(--green); border-radius:9px; background:#f4f8f5; }} .recebimento-historico strong,.recebimento-historico small {{ display:block; margin-bottom:8px; }} .recebimento-historico small {{ color:var(--green-dark); font-weight:700; }}</style>
+        <style>.acoes-menu {{ position:absolute; z-index:3; right:0; min-width:280px; max-height:70vh; overflow:auto; padding:12px; border:1px solid #d4ded9; border-radius:6px; background:#fff; box-shadow:0 8px 24px #18231e22; }} details {{ position:relative; }} .acoes-menu form {{ margin-bottom:10px; }} .acoes-menu form:last-child {{ margin-bottom:0; }} .recebimento-historico {{ margin:12px 0; padding:14px; border:1px solid #d5e4dc; border-left:4px solid var(--green); border-radius:9px; background:#f4f8f5; }} .recebimento-historico strong,.recebimento-historico small {{ display:block; margin-bottom:8px; }} .recebimento-historico small {{ color:var(--green-dark); font-weight:700; }} .tag-margem {{ display:inline-block; padding:2px 8px; border-radius:6px; background:#e7f2ec; color:var(--green-dark); font-size:12px; font-weight:700; white-space:nowrap; }} .tag-margem.alta {{ background:#fff2dc; color:#8c5612; border:1px solid #ebd0a0; }} .tag-margem.zero {{ background:#f2f4f3; color:#6b7a74; font-weight:600; }} .margem-valor {{ display:inline-block; margin-top:2px; color:#53645c; font-size:11.5px; font-weight:600; white-space:nowrap; }}</style>
         <h2>Histórico de orçamentos</h2>
         {filtro_ordem}
         <div class="busca-cadastro"><input type="search" data-filtro-local="#lista-historico" placeholder="Buscar cliente, número, material ou status"></div>
         <div class="panel">
             <table id="lista-historico">
-                <tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Status</th><th>PDF</th><th>Ações</th></tr>
+                <tr><th>Cliente</th><th>Número</th><th>Materiais</th><th>Itens</th><th>Valor</th><th>Margem</th><th>Status</th><th>PDF</th><th>Ações</th></tr>
                 {linhas}
             </table>
         </div>
@@ -1392,11 +1611,54 @@ def renderizar_historico(usuario=None, ordem='recentes'):
         usuario,
     )
 
-def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', editar='', sucesso=False):
+def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', editar='', sucesso=False, rascunho_id=''):
     orcamento_edicao = next((o for o in banco_orcamentos if o.get('numero') == editar and o.get('ativo', True)), None)
     if orcamento_edicao:
         cliente_selecionado = orcamento_edicao.get('cliente_id', cliente_selecionado)
     dados_edicao_js = json.dumps(orcamento_edicao, ensure_ascii=False).replace('</', '<\\/') if orcamento_edicao else 'null'
+    vendedor_id = str((usuario or {}).get('id', ''))
+    rascunhos_vendedor = listar_rascunhos_vendedor(usuario)
+    rascunho_selecionado = obter_rascunho_vendedor(usuario, rascunho_id) if (rascunho_id and not orcamento_edicao) else None
+    if rascunho_selecionado:
+        rascunho_id_ativo = rascunho_selecionado['id']
+    elif orcamento_edicao:
+        rascunho_id_ativo = f"REV-{editar}"
+    else:
+        rascunho_id_ativo = f"RSC-{secrets.token_hex(4).upper()}"
+    rascunho_servidor_js = json.dumps(rascunho_selecionado, ensure_ascii=False).replace('</', '<\\/') if rascunho_selecionado else 'null'
+    def _formatar_hora_rascunho(iso_str):
+        try:
+            dt = datetime.fromisoformat(str(iso_str))
+            return dt.strftime('%d/%m às %H:%M')
+        except Exception:
+            return ''
+    cards_rascunhos = ''.join(
+        f"""
+        <div class="rascunho-card {'ativo' if r['id'] == rascunho_id_ativo else ''}" data-rascunho-card="{escape(r['id'])}">
+            <div class="rascunho-card-info">
+                <strong>{escape(r.get('cliente_nome') or 'Cliente não selecionado')}{' <span class="rascunho-tag-aberto">Aberto</span>' if r['id'] == rascunho_id_ativo else ''}</strong>
+                <small>{int(r.get('qtd_pecas', len(r.get('itens') or [])))} {'peça' if int(r.get('qtd_pecas', len(r.get('itens') or []))) == 1 else 'peças'} · {moeda(r.get('total_estimado', 0))} · Salvo {_formatar_hora_rascunho(r.get('atualizado_em', ''))}</small>
+            </div>
+            <div class="rascunho-card-acoes">
+                <a class="button secondary rascunho-btn" href="/orcamentos?rascunho={escape(r['id'])}">{'Continuando' if r['id'] == rascunho_id_ativo else 'Continuar'}</a>
+                <button type="button" class="btn-discreto rascunho-btn descartar-rascunho" data-rascunho-id="{escape(r['id'])}">Descartar</button>
+            </div>
+        </div>
+        """
+        for r in rascunhos_vendedor
+    )
+    painel_rascunhos_html = f"""
+        <div class="panel painel-rascunhos" id="painel-rascunhos">
+            <div class="painel-rascunhos-head">
+                <div>
+                    <h3>Em preenchimento <span class="rascunhos-qtd">({len(rascunhos_vendedor)})</span></h3>
+                    <small>Visível somente para você ({escape((usuario or {}).get('nome', 'Vendedor'))}). Salvo automaticamente caso a página feche ou a internet caia.</small>
+                </div>
+                <span class="status-autosave" id="status-autosave">Salvo automaticamente</span>
+            </div>
+            <div class="lista-rascunhos">{cards_rascunhos}</div>
+        </div>
+    """ if rascunhos_vendedor else ''
     download_auto = ''
     if baixar and any(o.get('numero') == baixar for o in banco_orcamentos):
         download_auto = f"<iframe src='/emitir_orcamento?id={escape(baixar)}' hidden></iframe><script>history.replaceState(null, '', '/orcamentos');</script>"
@@ -1410,7 +1672,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 <div class="modal-sucesso-acoes"><button type="button" class="secondary" id="fechar-sucesso">Fechar</button><a class="button" href="/orcamentos?novo=1">Novo orçamento</a></div>
             </div>
         </div>
-        <script>sessionStorage.removeItem('orcamento-rascunho-v1');document.getElementById('fechar-sucesso').addEventListener('click', () => document.getElementById('modal-sucesso').remove());</script>
+        <script>localStorage.removeItem('orcamento-rascunho-v1');sessionStorage.removeItem('orcamento-rascunho-v1');Object.keys(localStorage).forEach(k => {{ if (k.startsWith('orcamento-rascunho-v2:')) localStorage.removeItem(k); }});document.getElementById('fechar-sucesso').addEventListener('click', () => document.getElementById('modal-sucesso').remove());</script>
     """ if orcamento_gerado else ''
     clientes_opcoes = "".join(
         f"<option value='{escape(cliente['id'])}' {'selected' if cliente['id'] == cliente_selecionado else ''}>{escape(cliente['nome'])}</option>" for cliente in banco_clientes if cliente.get('ativo', True)
@@ -1445,8 +1707,51 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
 <style>
             .form-orcamento {{ display: grid; gap: 18px; }}
             .campo-medida {{ min-width: 0; }}
-            .medida-ajuda {{ display: block; margin-top: 6px; padding: 7px 10px; border: 1px solid #cfe2d7; border-radius: 6px; background: #edf6f0; color: #285d46; font-size: 12px; line-height: 1.4; }}
+            .medida-ajuda {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; padding: 7px 10px; border: 1px solid #cfe2d7; border-radius: 6px; background: #edf6f0; color: #285d46; font-size: 12px; line-height: 1.4; }}
             .medida-ajuda[hidden] {{ display: none; }}
+            .medida-ajuda.alerta-cm {{ border-color: #e6be78; background: #fff7e6; color: #7c4d0f; font-weight: 600; }}
+            .btn-corrigir-cm {{ width: auto !important; min-height: 26px !important; padding: 3px 10px !important; border: 1px solid #c98a2e !important; border-radius: 6px !important; background: #fff !important; color: #7c4d0f !important; font-size: 11.5px !important; font-weight: 700 !important; cursor: pointer; }}
+            .btn-corrigir-cm:hover {{ background: #fef0d2 !important; box-shadow: none !important; }}
+            .painel-rascunhos {{ margin-bottom: 16px; border: 1px solid #d5e2db; background: #f8fbf9; }}
+            .painel-rascunhos-head {{ display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }}
+            .painel-rascunhos-head h3 {{ margin: 0; font-size: 15px; color: var(--ink); }}
+            .painel-rascunhos-head small {{ display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }}
+            .rascunhos-qtd {{ color: var(--green); font-weight: 700; }}
+            .status-autosave {{ display: inline-flex; align-items: center; gap: 6px; color: var(--green-dark); font-size: 12px; font-weight: 600; white-space: nowrap; }}
+            .status-autosave.offline {{ color: #8c5915; }}
+            .status-autosave-inline {{ display: inline-flex; align-items: center; color: var(--muted); font-size: 12px; font-weight: 500; }}
+            .status-autosave-inline.salvo {{ color: var(--green-dark); }}
+            .status-autosave-inline.offline {{ color: #8c5915; }}
+            .lista-rascunhos {{ display: grid; gap: 8px; }}
+            .rascunho-card {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid #dbe4df; border-radius: 10px; background: #fff; }}
+            .rascunho-card.ativo {{ border-color: #276b58; background: #f2f8f5; }}
+            .rascunho-card-info strong {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); }}
+            .rascunho-card-info small {{ display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }}
+            .rascunho-tag-aberto {{ display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #dff0e8; color: var(--green-dark); font-size: 10.5px; font-weight: 700; }}
+            .rascunho-card-acoes {{ display: flex; align-items: center; gap: 8px; }}
+            .rascunho-btn {{ width: auto !important; min-height: 34px !important; padding: 6px 12px !important; font-size: 12.5px !important; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }}
+            .alternar-visualizacao {{ display: inline-flex; border: 1px solid #d5e0da; border-radius: 8px; overflow: hidden; background: #eef3f0; }}
+            .alternar-visualizacao button {{ width: auto; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 0; background: transparent; color: #475a52; font-size: 12.5px; font-weight: 600; }}
+            .alternar-visualizacao button.ativo {{ background: #fff; color: var(--green-dark); box-shadow: 0 1px 3px #15251e18; }}
+            .alternar-visualizacao button:hover:not(.ativo) {{ background: #e3ece7; box-shadow: none; }}
+            .grupo-ambiente-cabecalho {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 10px 14px; border: 1px solid #cfe0d8; border-radius: 9px; background: #eef5f1; color: var(--green-dark); font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; }}
+            .grupo-ambiente-cabecalho:hover {{ background: #e3efe9; }}
+            .grupo-ambiente-meta {{ font-weight: 600; color: #466055; font-size: 12.5px; }}
+            .item-orcamento.grupo-recolhido {{ display: none !important; }}
+            .grid-peca-principal-3 {{ display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(140px, .8fr) minmax(200px, 1.3fr); gap: 12px; }}
+            @media (max-width: 980px) {{ .grid-peca-principal-3 {{ grid-template-columns: 1fr; }} }}
+            .pagamento-topo {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }}
+            .pagamento-topo h3 {{ margin: 0; }}
+            .atalhos-entrada {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }}
+            .atalhos-entrada button {{ width: auto; min-height: 28px; padding: 3px 9px; border: 1px solid #d5e0da; border-radius: 6px; background: #f4f7f5; color: var(--green-dark); font-size: 11.5px; font-weight: 700; }}
+            .atalhos-entrada button:hover {{ background: #e1eee7; box-shadow: none; }}
+            .toast-desfazer {{ position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 95; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 11px 16px; border-radius: 10px; background: #1d302a; color: #f6faf7; font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px #10201955; }}
+            .toast-desfazer[hidden] {{ display: none; }}
+            .toast-desfazer .btn-desfazer {{ width: auto; min-height: 30px; padding: 4px 12px; border: 0; border-radius: 6px; background: #3c9b7e; color: #fff; font-size: 12.5px; font-weight: 700; }}
+            .toast-desfazer .btn-desfazer:hover {{ background: #47b08f; box-shadow: none; }}
+            .toast-desfazer .btn-fechar-toast {{ width: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #c8dcd2; font-size: 18px; line-height: 1; }}
+            .toast-desfazer .btn-fechar-toast:hover {{ background: #ffffff1a; box-shadow: none; }}
+            .item-ambiente-badge {{ display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px; background: #e7f1ec; color: #276b58; font-size: 11px; font-weight: 700; margin-right: 4px; }}
             .campo-select-busca {{ display: grid; grid-template-columns: minmax(120px, .75fr) minmax(180px, 1.25fr); gap: 8px; }}
             .itens-topo {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid #e7ece9; }}
             .itens-topo h3 {{ margin: 0; }}
@@ -1454,7 +1759,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .itens-topo-acoes button {{ width: auto; min-height: 36px; padding: 7px 14px; font-size: 13px; }}
             .btn-discreto {{ background: #eef3f0 !important; color: #364b42 !important; border: 1px solid #d5e0da !important; }}
             .btn-discreto:hover {{ background: #e1ebe6 !important; box-shadow: none !important; }}
-            #itens-orcamento {{ display: grid; gap: 10px; }}
+            #itens-orcamento {{ display: flex; flex-direction: column; gap: 10px; }}
             .item-orcamento {{ min-width: 0; margin: 0; border: 1px solid #dbe4df; border-left: 4px solid #276b58; border-radius: 10px; background: #fff; box-shadow: 0 3px 12px #1d342808; overflow: hidden; transition: border-color .15s ease; }}
             .item-orcamento.recolhido {{ border-left-color: #7ea696; background: #fafcfb; }}
             .item-cabecalho {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; cursor: pointer; background: #f8fbf9; border-bottom: 1px solid #e7ece9; }}
@@ -1469,7 +1774,15 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .controle-quantidade button {{ width: 30px; height: 100%; min-height: unset; padding: 0; background: transparent; color: var(--green); border: none; border-radius: 0; font-size: 17px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }}
             .controle-quantidade button:hover {{ background: #e8f2ed; box-shadow: none; }}
             .controle-quantidade span {{ width: 30px; text-align: center; font-weight: 700; font-size: 13.5px; color: var(--ink); border-left: 1px solid #d5e0da; border-right: 1px solid #d5e0da; line-height: 30px; }}
-            .item-cabecalho button.alternar-item, .item-cabecalho button.remover-item {{ width: auto; min-height: 32px; height: 32px; padding: 0 11px; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; }}
+            .item-cabecalho button.alternar-item, .item-cabecalho button.duplicar-item, .item-cabecalho button.remover-item {{ width: auto; min-height: 32px; height: 32px; padding: 0 11px; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; }}
+            .item-cabecalho button.duplicar-item {{ background: #fff; color: var(--green-dark); border: 1px solid #d5e0da; }}
+            .item-cabecalho button.duplicar-item:hover {{ background: #edf4f0; box-shadow: none; }}
+            .busca-pecas-wrap {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }}
+            .busca-pecas-wrap input {{ flex: 1 1 260px; max-width: 460px; min-height: 38px; }}
+            .busca-pecas-wrap button {{ width: auto; min-height: 36px; padding: 6px 12px; font-size: 12px; }}
+            .busca-pecas-info {{ color: var(--muted); font-size: 12.5px; }}
+            .busca-pecas-vazio {{ padding: 18px; border: 1px dashed #d5e0da; border-radius: 10px; background: #fafcfb; color: var(--muted); text-align: center; font-size: 13px; }}
+            .item-orcamento.filtrado-fora {{ display: none !important; }}
             .item-corpo {{ padding: 16px; display: grid; gap: 14px; }}
             .item-orcamento.recolhido .item-corpo {{ display: none; }}
             .grid-peca-principal {{ display: grid; grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.4fr); gap: 12px; align-items: end; }}
@@ -1590,6 +1903,47 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
             .modal-sucesso-conteudo p {{ margin: 0; color: #596961; }}
             .modal-sucesso-acoes {{ display: flex; justify-content: center; gap: 10px; margin-top: 24px; }}
             .modal-sucesso-acoes button, .modal-sucesso-acoes a {{ width: auto; min-width: 130px; }}
+            .btn-add-final-lista {{ display: flex; justify-content: flex-end; margin-top: 8px; }}
+            .btn-add-final-lista button {{ width: auto; min-height: 36px; padding: 6px 14px; font-size: 12.5px; }}
+            .btn-add-peca-rodape {{ display: flex; justify-content: flex-end; margin-top: 4px; }}
+            .btn-add-peca-rodape button {{ width: auto; min-height: 42px; padding: 8px 18px; border: 1px dashed #6fa08d; background: #f2f8f5; color: var(--green-dark); font-size: 13.5px; }}
+            .btn-add-peca-rodape button:hover {{ background: #e3f1ea; box-shadow: none; }}
+            body:has(.barra-fixa-orcamento) .conteudo {{ padding-bottom: 108px; }}
+            .barra-fixa-orcamento {{ position: fixed; right: 0; bottom: 0; left: 248px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 34px; border-top: 1px solid #d6e0db; background: #fffffff5; backdrop-filter: blur(12px); box-shadow: 0 -6px 24px #15251e12; }}
+            @media (max-width: 900px) {{ .barra-fixa-orcamento {{ left: 210px; padding: 11px 24px; }} }}
+            .barra-fixa-info {{ color: #53645c; font-size: 13px; }}
+            .barra-fixa-info strong {{ color: var(--green-dark); }}
+            .barra-fixa-acoes {{ display: flex; align-items: center; gap: 8px; flex: none; }}
+            .barra-fixa-acoes button {{ width: auto; min-height: 38px; padding: 7px 14px; font-size: 13px; white-space: nowrap; }}
+            .item-erro-flag {{ display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: #b43c32; font-size: 11.5px; font-weight: 700; }}
+            .item-orcamento.com-erro {{ border-color: #dfa8a2; border-left-color: #b43c32; }}
+            .item-orcamento.destaque-revisao {{ border-color: var(--green); box-shadow: 0 0 0 3px #276b582b; }}
+            .validacao-backdrop {{ display: none; position: fixed; inset: 0; z-index: 120; align-items: center; justify-content: center; padding: 14px; background: #18231e88; backdrop-filter: blur(2px); }}
+            .validacao-backdrop.visible {{ display: flex; }}
+            .validacao-modal {{ display: flex; flex-direction: column; width: min(640px, calc(100vw - 24px)); max-height: 86vh; overflow: hidden; border: 1px solid #d4ded9; border-radius: 12px; background: #fff; box-shadow: 0 24px 70px #10201955; }}
+            .validacao-head {{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); background: #fff; }}
+            .validacao-head h3 {{ margin: 0; font-size: 16px; color: var(--ink); }}
+            .validacao-head p {{ margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }}
+            .validacao-body {{ flex: 1; overflow-y: auto; padding: 16px 20px; display: grid; gap: 10px; }}
+            .validacao-card {{ padding: 13px 14px; border: 1px solid #e6c4bf; border-radius: 10px; background: #fff8f7; display: grid; gap: 8px; }}
+            .validacao-card.excesso {{ border-color: #e6be78; background: #fffaf0; }}
+            .validacao-card.resolvido {{ border-color: #cfe2d7; background: #f3f9f5; }}
+            .validacao-card-topo {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }}
+            .validacao-card-topo strong {{ display: block; color: var(--ink); font-size: 13.5px; }}
+            .validacao-card-topo small {{ display: block; margin-top: 2px; color: #53645c; font-size: 12.5px; line-height: 1.35; }}
+            .validacao-ver-item {{ width: auto; min-height: 30px; padding: 4px 10px; border: 1px solid #d5e0da; background: #fff; color: var(--green-dark); font-size: 11.5px; white-space: nowrap; flex: none; }}
+            .validacao-ver-item:hover {{ background: #edf4f0; box-shadow: none; }}
+            .validacao-controle {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+            .validacao-controle input, .validacao-controle select {{ flex: 1 1 220px; min-height: 40px; }}
+            .validacao-atalho {{ width: auto; min-height: 40px; padding: 6px 12px; font-size: 12px; white-space: nowrap; }}
+            .validacao-foot {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 20px; border-top: 1px solid var(--line); background: #f8faf9; }}
+            .validacao-foot-acoes {{ display: flex; gap: 8px; }}
+            .validacao-foot-acoes button {{ width: auto; min-height: 40px; padding: 8px 16px; font-size: 13px; white-space: nowrap; }}
+            .validacao-foot-acoes button[disabled] {{ background: #9eb3aa; cursor: not-allowed; }}
+            @media (max-width: 700px) {{
+                .barra-fixa-orcamento {{ left: 0; flex-direction: column; align-items: stretch; padding: 10px 16px; }}
+                .barra-fixa-acoes {{ display: flex; }} .barra-fixa-acoes button {{ width: 100%; }}
+            }}
             @keyframes aparecer {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
             @media (max-width: 900px) {{
                 .grid-peca-principal, .grid-peca-medidas {{ grid-template-columns: 1fr; }}
@@ -1605,43 +1959,123 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 .acoes-orcamento button {{ width: 100%; }}
             }}
         </style>        
-        <div class="orcamento-topo"><h2>{'Revisão de orçamento ' + escape(editar) if orcamento_edicao else 'Criação de orçamento'}</h2>{'' if orcamento_edicao else '<a class="button secondary" href="/orcamentos?novo=1">+ Novo orçamento</a>'}</div>
-        <div class="panel">
-            <form method="POST" action="/salvar_orcamento" id="form-orcamento" class="form-orcamento">
+        <div class="orcamento-topo">
+            <div>
+                <h2>{'Revisão de orçamento ' + escape(editar) if orcamento_edicao else 'Criação de orçamento'}</h2>
+                <span class="status-autosave-inline" id="status-autosave-topo">Salvamento automático ativo · privado do vendedor</span>
+            </div>
+            {'' if orcamento_edicao else '<a class="button secondary" href="/orcamentos?novo=1">+ Novo orçamento</a>'}
+        </div>
+        {painel_rascunhos_html}
+        <datalist id="lista-ambientes-cmg">
+            <option value="Cozinha"></option>
+            <option value="Banheiro social"></option>
+            <option value="Suíte master"></option>
+            <option value="Lavabo"></option>
+            <option value="Área gourmet"></option>
+            <option value="Lavanderia"></option>
+            <option value="Escada"></option>
+            <option value="Piso / Soleira"></option>
+            <option value="Varanda"></option>
+            <option value="Sala"></option>
+            <option value="Escritório"></option>
+            <option value="Quarto"></option>
+        </datalist>
+        <div class="panel" id="topo-orcamento">
+            <form method="POST" action="/salvar_orcamento" id="form-orcamento" class="form-orcamento" novalidate>
                 <input type="hidden" name="orcamento_numero" value="{escape(editar) if orcamento_edicao else ''}">
+                <input type="hidden" name="rascunho_id" id="rascunho-id-input" value="{escape(rascunho_id_ativo)}">
                     <div><label>1. Cliente</label><div class="campo-select-busca"><input type="search" class="busca-select" id="busca-cliente" placeholder="Pesquisar cliente..."><select name="cliente_id" required>{clientes_opcoes}</select></div></div>
                     <div class="itens-topo">
                         <h3>2. Peças e serviços</h3>
                         <div class="itens-topo-acoes">
+                            <div class="alternar-visualizacao" role="group" aria-label="Modo de visualização">
+                                <button type="button" class="ativo" id="modo-lista">Lista</button>
+                                <button type="button" id="modo-ambiente">Por ambiente</button>
+                            </div>
                             <button type="button" class="btn-discreto" id="recolher-todos">Recolher todas</button>
                             <button type="button" class="btn-discreto" id="expandir-todos">Expandir todas</button>
-                            <button type="button" class="secondary" id="adicionar-item">+ Adicionar peça</button>
+                            <button type="button" class="btn-discreto" id="ir-pagamento">Ir para pagamento ↓</button>
                         </div>
                     </div>
+                    <div class="busca-pecas-wrap">
+                        <input type="search" id="busca-pecas" placeholder="Buscar peça por nome, número, pedra, adicional ou acabamento..." autocomplete="off">
+                        <button type="button" class="btn-discreto" id="limpar-busca-pecas" hidden>Limpar</button>
+                        <small class="busca-pecas-info" id="busca-pecas-info" aria-live="polite"></small>
+                    </div>
                     <div id="itens-orcamento"></div>
+                    <div class="busca-pecas-vazio" id="busca-pecas-vazio" hidden>Nenhuma peça encontrada para essa busca.</div>
+                    <div class="btn-add-peca-rodape"><button type="button" id="adicionar-item-rodape">+ Adicionar peça</button></div>
                     <div class="total-orcamento">Subtotal dos itens: <strong id="subtotal-orcamento">R$ 0,00</strong></div>
-                    <section class="secao-orcamento">
-                    <h3>3. Pagamento</h3>
+                    <section class="secao-orcamento" id="secao-pagamento">
+                    <div class="pagamento-topo">
+                        <h3>3. Pagamento</h3>
+                        <button type="button" class="btn-discreto" id="voltar-topo">Voltar ao topo ↑</button>
+                    </div>
                     <div class="pagamento-grid">
                         <div><label>Forma de pagamento</label><select name="forma_pagamento_id" required>{formas_opcoes}</select></div>
-                        <div><label>Entrada (R$)</label><input type="number" name="entrada_valor" min="0" step="0.01" value="{float(orcamento_edicao.get('entrada_valor', 0)) if orcamento_edicao else 0:.2f}" required></div>
+                        <div>
+                            <label>Entrada (R$)</label>
+                            <input type="number" name="entrada_valor" min="0" step="0.01" value="{float(orcamento_edicao.get('entrada_valor', 0)) if orcamento_edicao else 0:.2f}" required>
+                            <div class="atalhos-entrada" aria-label="Atalhos de porcentagem da entrada">
+                                <button type="button" data-entrada-pct="0">0%</button>
+                                <button type="button" data-entrada-pct="30">30%</button>
+                                <button type="button" data-entrada-pct="50">50%</button>
+                                <button type="button" data-entrada-pct="100">100%</button>
+                            </div>
+                        </div>
                         <div><label>Prazo de entrega (dias)</label><input type="number" name="prazo_entrega_dias" min="1" step="1" value="{int(orcamento_edicao.get('prazo_entrega_dias', 6)) if orcamento_edicao else 6}" required></div>
                     </div>
                     <div class="desconto-gordura">
                         <div><label>Desconto (%)</label><input type="number" name="desconto_percentual" min="0" max="100" step="0.01" value="{float(orcamento_edicao.get('desconto_percentual', 0)) if orcamento_edicao else 0}"></div>
                         <div class="desconto-resumo">Desconto: <strong id="valor-desconto">R$ 0,00</strong></div>
                     </div>
-                    <details class="gordura-interna" {'open' if orcamento_edicao and orcamento_edicao.get('gordura_percentual', 0) else ''}><summary>Gordura interna</summary><div><label>Margem adicional (%)</label><input type="number" name="gordura_percentual" min="0" max="100" step="0.01" value="{float(orcamento_edicao.get('gordura_percentual', 0)) if orcamento_edicao else 0}"></div></details>
+                    <details class="gordura-interna" {'open' if orcamento_edicao and orcamento_edicao.get('gordura_percentual', 0) else ''}><summary>Gordura interna</summary><div><label>Margem adicional (%)</label><input type="number" name="gordura_percentual" min="0" step="0.01" value="{float(orcamento_edicao.get('gordura_percentual', 0)) if orcamento_edicao else 0}"><small style="display:block;margin-top:4px;color:#66756f;font-size:11.5px;">Sem limite de 100% — distribuída proporcionalmente em cada peça, adicional, acabamento e valor unitário no PDF.</small></div></details>
                     <div class="total-orcamento">Total do orçamento: <strong id="total-orcamento">R$ 0,00</strong></div>
                     <div class="resumo-pagamento"><span>Entrada: <strong id="entrada-prevista">R$ 0,00</strong></span><span>Saldo na entrega: <strong id="saldo-entrega">R$ 0,00</strong></span></div>
                     </section>
                     <section class="secao-orcamento"><label>Observações gerais (opcional)</label><textarea name="observacoes" placeholder="Prazo, condições ou detalhes do pedido">{escape(orcamento_edicao.get('observacoes', '')) if orcamento_edicao else ''}</textarea></section>
                     <div class="acoes-orcamento">{"<a class='link' href='/historico'>Cancelar revisão</a>" if orcamento_edicao else ''}<button type="submit">{'Salvar revisão e baixar PDF' if orcamento_edicao else 'Gerar orçamento'}</button></div>
+                    <div class="barra-fixa-orcamento" aria-label="Atalhos do orçamento">
+                        <div class="barra-fixa-info"><span id="barra-qtd-pecas">1 peça</span> · Total: <strong id="barra-total-orcamento">R$ 0,00</strong></div>
+                        <div class="barra-fixa-acoes">
+                            <button type="submit">{'Salvar revisão' if orcamento_edicao else 'Gerar orçamento'}</button>
+                        </div>
+                    </div>
                 </form>
         </div>
         {download_auto}
         {confirmacao_sucesso}
-        <script>const dadosEdicao = {dados_edicao_js};</script>
+        <div class="validacao-backdrop" id="validacao-backdrop" role="dialog" aria-modal="true" aria-labelledby="validacao-titulo" aria-hidden="true">
+            <div class="validacao-modal">
+                <div class="validacao-head">
+                    <div>
+                        <h3 id="validacao-titulo">Revisão necessária antes de gerar</h3>
+                        <p id="validacao-subtitulo">Corrija os campos abaixo sem perder o orçamento.</p>
+                    </div>
+                    <button type="button" class="action-menu-close" id="validacao-fechar" aria-label="Fechar revisão">×</button>
+                </div>
+                <div class="validacao-body" id="validacao-lista"></div>
+                <div class="validacao-foot">
+                    <div class="barra-fixa-info">Total atual: <strong id="validacao-total">R$ 0,00</strong></div>
+                    <div class="validacao-foot-acoes">
+                        <button type="button" class="btn-discreto" id="validacao-voltar">Voltar ao orçamento</button>
+                        <button type="button" id="validacao-confirmar">Confirmar e gerar orçamento</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="toast-desfazer" id="toast-desfazer" role="status" aria-live="polite" hidden>
+            <span id="toast-desfazer-msg">Item removido.</span>
+            <button type="button" class="btn-desfazer" id="btn-desfazer-acao">Desfazer</button>
+            <button type="button" class="btn-fechar-toast" id="btn-fechar-toast" aria-label="Fechar aviso">×</button>
+        </div>
+        <script>
+            const dadosEdicao = {dados_edicao_js};
+            const rascunhoServidor = {rascunho_servidor_js};
+            const vendedorAtualId = {json.dumps(vendedor_id, ensure_ascii=False)};
+            const rascunhoIdInicial = {json.dumps(rascunho_id_ativo, ensure_ascii=False)};
+        </script>
         <template id="item-template">
             <div class="item-orcamento">
                 <div class="item-cabecalho">
@@ -1657,12 +2091,14 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         </div>
                         <input type="hidden" name="item_quantidade_pecas" class="item-quantidade-pecas" value="1">
                         <button type="button" class="btn-discreto alternar-item">Recolher</button>
+                        <button type="button" class="duplicar-item" title="Duplicar peça com adicionais e acabamentos">Duplicar</button>
                         <button type="button" class="warning remover-item" title="Remover item">Remover</button>
                     </div>
                 </div>
                 <div class="item-corpo">
-                    <div class="grid-peca-principal">
+                    <div class="grid-peca-principal-3">
                         <div><label>Nome da peça</label><input type="text" name="item_descricao" placeholder="Ex.: Bancada da cozinha ou rodapé" required></div>
+                        <div><label>Ambiente (opcional)</label><input type="text" name="item_ambiente" list="lista-ambientes-cmg" placeholder="Ex.: Cozinha, Banheiro..."></div>
                         <div><label>Pedra ou rodapé</label><div class="campo-select-busca"><input type="search" class="busca-select busca-material" placeholder="Pesquisar..."><select name="item_material_id" required>{materiais_opcoes}</select></div></div>
                     </div>
                     <div class="grid-peca-medidas">
@@ -1673,16 +2109,16 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     <div class="complementos">
                         <div class="acabamento-cabecalho">
                             <h4 class="titulo-complementos">Adicionais da peça (Saia, Frontão, Cuba, etc.)</h4>
-                            <button type="button" class="secondary adicionar-complemento">+ Adicionar adicional</button>
                         </div>
                         <div class="lista-complementos"></div>
+                        <div class="btn-add-final-lista"><button type="button" class="secondary adicionar-complemento">+ Adicionar adicional</button></div>
                     </div>
                     <div class="acabamentos">
                         <div class="acabamento-cabecalho">
                             <h4 class="titulo-acabamentos">Acabamentos e serviços adicionais</h4>
-                            <button type="button" class="secondary adicionar-acabamento">+ Adicionar acabamento</button>
                         </div>
                         <div class="lista-acabamentos"></div>
+                        <div class="btn-add-final-lista"><button type="button" class="secondary adicionar-acabamento">+ Adicionar acabamento</button></div>
                     </div>
                     <div class="item-calculo"><span class="area-item">Área: 1,00 m²</span><strong class="total-item">Total do item: R$ 0,00</strong></div>
                 </div>
@@ -1724,9 +2160,55 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 const modeloItem = document.getElementById('item-template');
                 const modeloComplemento = document.getElementById('complemento-template');
                 const modeloAcabamento = document.getElementById('acabamento-template');
-                const chaveRascunho = 'orcamento-rascunho-v1';
+                const chaveRascunhoLegado = 'orcamento-rascunho-v1';
+                const chaveRascunho = `orcamento-rascunho-v2:${{vendedorAtualId}}:${{rascunhoIdInicial}}`;
                 const formulario = document.getElementById('form-orcamento');
                 let restaurandoRascunho = false;
+                let timerAutosaveServidor = null;
+                let rascunhoAlteradoPeloUsuario = false;
+                let modoAgrupamento = 'lista';
+                const gruposAmbienteRecolhidos = new Set();
+                let ultimoTotalCalculado = 0;
+                let acaoDesfazerAtual = null;
+                let timerDesfazer = null;
+                let envioLiberado = false;
+
+                const statusAutosaveTopo = document.getElementById('status-autosave-topo');
+                const statusAutosavePainel = document.getElementById('status-autosave');
+                const atualizarStatusAutosave = (texto, offline = false, salvo = false) => {{
+                    if (statusAutosaveTopo) {{
+                        statusAutosaveTopo.textContent = texto;
+                        statusAutosaveTopo.classList.toggle('offline', offline);
+                        statusAutosaveTopo.classList.toggle('salvo', salvo);
+                    }}
+                    if (statusAutosavePainel) {{
+                        statusAutosavePainel.textContent = texto;
+                        statusAutosavePainel.classList.toggle('offline', offline);
+                    }}
+                }};
+                const horaAtualCurta = () => new Date().toLocaleTimeString('pt-BR', {{ hour: '2-digit', minute: '2-digit' }});
+
+                const toastDesfazer = document.getElementById('toast-desfazer');
+                const toastDesfazerMsg = document.getElementById('toast-desfazer-msg');
+                const fecharToastDesfazer = () => {{
+                    if (timerDesfazer) clearTimeout(timerDesfazer);
+                    timerDesfazer = null;
+                    acaoDesfazerAtual = null;
+                    if (toastDesfazer) toastDesfazer.hidden = true;
+                }};
+                const mostrarToastDesfazer = (mensagem, restaurarFn) => {{
+                    if (timerDesfazer) clearTimeout(timerDesfazer);
+                    acaoDesfazerAtual = restaurarFn;
+                    if (toastDesfazerMsg) toastDesfazerMsg.textContent = mensagem;
+                    if (toastDesfazer) toastDesfazer.hidden = false;
+                    timerDesfazer = setTimeout(fecharToastDesfazer, 6500);
+                }};
+                document.getElementById('btn-desfazer-acao')?.addEventListener('click', () => {{
+                    const fn = acaoDesfazerAtual;
+                    fecharToastDesfazer();
+                    if (fn) fn();
+                }});
+                document.getElementById('btn-fechar-toast')?.addEventListener('click', fecharToastDesfazer);
 
                 const MODOS_LADO = [
                     {{ id: 'frente', label: 'Somente frente (1 comp.)', texto: 'Somente frente', c: 1, l: 0 }},
@@ -1766,8 +2248,31 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 const atualizarAjudaMedida = (campo, mostrar = false, usarMetro = true) => {{
                     const ajuda = campo.parentElement.querySelector('.medida-ajuda');
                     if (!ajuda) return;
-                    if (campo.readOnly || !usarMetro || (!mostrar && document.activeElement !== campo)) {{ ajuda.hidden = true; return; }}
                     const metros = Number(campo.value);
+                    const alertaAlto = !campo.readOnly && usarMetro && campo.value !== '' && Number.isFinite(metros) && metros >= 10;
+                    if (alertaAlto) {{
+                        const sugerido = Math.round((metros / 100) * 10000) / 10000;
+                        const sugeridoTxt = formatarMedidaPrecisa(sugerido);
+                        ajuda.hidden = false;
+                        ajuda.classList.add('alerta-cm');
+                        ajuda.innerHTML = '';
+                        const span = document.createElement('span');
+                        span.textContent = `${{formatarMedidaPrecisa(metros)}} m parece alto — quis dizer ${{sugeridoTxt}} m (${{formatarMedidaPrecisa(metros)}} cm)?`;
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'btn-corrigir-cm';
+                        btn.textContent = `Usar ${{sugeridoTxt}} m`;
+                        btn.addEventListener('mousedown', e => e.preventDefault());
+                        btn.addEventListener('click', () => {{
+                            campo.value = String(sugerido);
+                            campo.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                            atualizarAjudaMedida(campo, true, true);
+                        }});
+                        ajuda.append(span, btn);
+                        return;
+                    }}
+                    ajuda.classList.remove('alerta-cm');
+                    if (campo.readOnly || !usarMetro || (!mostrar && document.activeElement !== campo)) {{ ajuda.hidden = true; return; }}
                     ajuda.hidden = false;
                     if (!campo.value || !Number.isFinite(metros) || metros <= 0) {{ ajuda.textContent = 'Digite a medida em metros (m).'; return; }}
                     let equivalencia = `${{formatarMedidaPrecisa(metros * 100)}} cm`;
@@ -1781,11 +2286,37 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     campo.addEventListener('blur', () => atualizarAjudaMedida(campo, false, usarMetro()));
                 }};
 
-                const salvarRascunho = () => {{
-                    if (dadosEdicao || restaurandoRascunho) return;
+                const coletarDadosItem = item => ({{
+                    descricao: item.querySelector('[name="item_descricao"]').value,
+                    ambiente: item.querySelector('[name="item_ambiente"]')?.value || '',
+                    material_id: item.querySelector('[name="item_material_id"]').value,
+                    comprimento: item.querySelector('[name="item_comprimento"]').value,
+                    largura: item.querySelector('[name="item_largura"]').value,
+                    observacao_item: item.querySelector('[name="item_observacao"]').value,
+                    quantidade_pecas: item.querySelector('.qtd-valor').textContent,
+                    complementos: [...item.querySelectorAll('.complemento-linha')].map(linha => ({{
+                        adicional_id: linha.querySelector('.complemento-select').value,
+                        lado: linha.querySelector('.complemento-lado').value,
+                        descricao: linha.querySelector('.complemento-descricao').value,
+                        medida: linha.querySelector('.complemento-comprimento').value,
+                        largura: linha.querySelector('.complemento-largura').value
+                    }})),
+                    acabamentos: [...item.querySelectorAll('.acabamento-linha')].map(linha => ({{
+                        acabamento_id: linha.querySelector('.acabamento-select').value,
+                        lado: linha.querySelector('.acabamento-lado').value,
+                        descricao: linha.querySelector('.acabamento-descricao').value,
+                        medida: linha.querySelector('.acabamento-quantidade').value,
+                        largura_m: linha.querySelector('.acabamento-largura').value,
+                        auxiliar: linha.querySelector('.acabamento-aux-flag').value === '1'
+                    }}))
+                }});
+
+                const montarRascunhoAtual = () => {{
                     const campo = nome => formulario.querySelector(`[name="${{nome}}"]`);
-                    const rascunho = {{
-                        cliente_id: campo('cliente_id').value,
+                    const selCliente = campo('cliente_id');
+                    return {{
+                        cliente_id: selCliente.value,
+                        cliente_nome: selCliente.selectedOptions[0]?.value ? selCliente.selectedOptions[0].textContent.trim() : '',
                         busca_cliente: document.getElementById('busca-cliente').value,
                         forma_pagamento_id: campo('forma_pagamento_id').value,
                         entrada_valor: campo('entrada_valor').value,
@@ -1793,32 +2324,62 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         desconto_percentual: campo('desconto_percentual').value,
                         gordura_percentual: campo('gordura_percentual').value,
                         observacoes: campo('observacoes').value,
-                        itens: [...itens.querySelectorAll('.item-orcamento')].map(item => ({{
-                            descricao: item.querySelector('[name="item_descricao"]').value,
-                            material_id: item.querySelector('[name="item_material_id"]').value,
-                            comprimento: item.querySelector('[name="item_comprimento"]').value,
-                            largura: item.querySelector('[name="item_largura"]').value,
-                            observacao_item: item.querySelector('[name="item_observacao"]').value,
-                            quantidade_pecas: item.querySelector('.qtd-valor').textContent,
-                            complementos: [...item.querySelectorAll('.complemento-linha')].map(linha => ({{
-                                adicional_id: linha.querySelector('.complemento-select').value,
-                                lado: linha.querySelector('.complemento-lado').value,
-                                descricao: linha.querySelector('.complemento-descricao').value,
-                                medida: linha.querySelector('.complemento-comprimento').value,
-                                largura: linha.querySelector('.complemento-largura').value
-                            }})),
-                            acabamentos: [...item.querySelectorAll('.acabamento-linha')].map(linha => ({{
-                                acabamento_id: linha.querySelector('.acabamento-select').value,
-                                lado: linha.querySelector('.acabamento-lado').value,
-                                descricao: linha.querySelector('.acabamento-descricao').value,
-                                medida: linha.querySelector('.acabamento-quantidade').value,
-                                largura_m: linha.querySelector('.acabamento-largura').value,
-                                auxiliar: linha.querySelector('.acabamento-aux-flag').value === '1'
-                            }}))
-                        }}))
+                        orcamento_numero: campo('orcamento_numero')?.value || '',
+                        total_estimado: ultimoTotalCalculado,
+                        itens: [...itens.querySelectorAll('.item-orcamento')].map(coletarDadosItem)
                     }};
-                    try {{ sessionStorage.setItem(chaveRascunho, JSON.stringify(rascunho)); }} catch {{}}
                 }};
+
+                const rascunhoTemConteudo = rasc => {{
+                    if (!rasc) return false;
+                    if (rasc.observacoes?.trim() || rasc.busca_cliente?.trim()) return true;
+                    if ((rasc.itens || []).length > 1) return true;
+                    return (rasc.itens || []).some(it => (it.descricao || '').trim() || (it.ambiente || '').trim() || (it.observacao_item || '').trim() || (it.complementos || []).length || (it.acabamentos || []).length);
+                }};
+
+                const enviarRascunhoServidor = (rascunho) => {{
+                    if (envioLiberado || !rascunhoTemConteudo(rascunho)) return;
+                    fetch('/salvar_rascunho_orcamento', {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ id: rascunhoIdInicial, rascunho }})
+                    }}).then(resp => {{
+                        if (resp.ok) {{
+                            atualizarStatusAutosave(`Salvo automaticamente às ${{horaAtualCurta()}} · privado`, false, true);
+                        }} else {{
+                            atualizarStatusAutosave('Salvo neste aparelho (falha ao sincronizar)', true, false);
+                        }}
+                    }}).catch(() => {{
+                        atualizarStatusAutosave('Salvo neste aparelho (sem internet)', true, false);
+                    }});
+                }};
+
+                const salvarRascunho = (dispararServidor = false) => {{
+                    if (restaurandoRascunho) return;
+                    const rascunho = montarRascunhoAtual();
+                    try {{
+                        localStorage.setItem(chaveRascunho, JSON.stringify(rascunho));
+                        if (!dadosEdicao) localStorage.setItem(chaveRascunhoLegado, JSON.stringify(rascunho));
+                    }} catch {{
+                        try {{ sessionStorage.setItem(chaveRascunho, JSON.stringify(rascunho)); }} catch {{}}
+                    }}
+                    if (dispararServidor) rascunhoAlteradoPeloUsuario = true;
+                    if (!rascunhoAlteradoPeloUsuario && !rascunhoServidor) return;
+                    if (timerAutosaveServidor) clearTimeout(timerAutosaveServidor);
+                    timerAutosaveServidor = setTimeout(() => enviarRascunhoServidor(montarRascunhoAtual()), 350);
+                }};
+
+                window.addEventListener('online', () => {{
+                    if (rascunhoAlteradoPeloUsuario && !envioLiberado) {{
+                        enviarRascunhoServidor(montarRascunhoAtual());
+                    }}
+                }});
+                window.addEventListener('beforeunload', e => {{
+                    if (!envioLiberado && rascunhoAlteradoPeloUsuario && rascunhoTemConteudo(montarRascunhoAtual())) {{
+                        e.preventDefault();
+                        e.returnValue = '';
+                    }}
+                }});
 
                 const ligarBusca = (campo, select) => {{
                     campo.addEventListener('input', () => {{
@@ -2055,6 +2616,10 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         const qtdAcab = item.querySelectorAll('.acabamento-linha').length;
                         item.querySelector('.titulo-complementos').textContent = qtdComp ? `Adicionais da peça (${{qtdComp}})` : 'Adicionais da peça (Saia, Frontão, Cuba, etc.)';
                         item.querySelector('.titulo-acabamentos').textContent = qtdAcab ? `Acabamentos e serviços adicionais (${{qtdAcab}})` : 'Acabamentos e serviços adicionais';
+                        const btnAdic = item.querySelector('.adicionar-complemento');
+                        if (btnAdic) btnAdic.textContent = qtdComp ? `+ Adicionar adicional (${{qtdComp + 1}}º)` : '+ Adicionar adicional';
+                        const btnAcab = item.querySelector('.adicionar-acabamento');
+                        if (btnAcab) btnAcab.textContent = qtdAcab ? `+ Adicionar acabamento (${{qtdAcab + 1}}º)` : '+ Adicionar acabamento';
 
                         const totalAcabamentos = [...item.querySelectorAll('.acabamento-linha')].reduce((soma, linha) => soma + Number(linha.dataset.subtotal || 0), 0);
                         const totalItem = (area * precoMaterial + comprimento * precoLinearPrincipal + somaComplementos + totalAcabamentos) * quantidadePecas;
@@ -2065,11 +2630,15 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         item.querySelector('.area-item').textContent = [...resumoPrincipal, ...resumoComplementos, ...quantidadesAcabamento].join(' | ');
                         item.querySelector('.total-item').textContent = `Total do item: ${{formatarMoeda(totalItem)}}`;
 
+                        const ambienteItem = (item.querySelector('[name="item_ambiente"]')?.value || '').trim();
+                        item.dataset.valorItem = String(totalItem);
+                        item.dataset.ambienteItem = ambienteItem;
                         const nomeMaterialCurto = (opcaoPrincipal?.textContent || '').split(' - ')[0] || 'Sem material';
                         const partesBarra = [`${{quantidadePecas}}x`, nomeMaterialCurto, `${{formatarMedida(comprimento)}}×${{formatarMedida(largura)}} m`];
                         if (qtdComp) partesBarra.push(`${{qtdComp}} adic.`);
                         if (qtdAcab) partesBarra.push(`${{qtdAcab}} acab.`);
-                        item.querySelector('.item-resumo-barra').innerHTML = `${{partesBarra.join(' · ')}} · <strong>${{formatarMoeda(totalItem)}}</strong>`;
+                        const badgeAmb = ambienteItem ? `<span class="item-ambiente-badge">${{ambienteItem.replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]))}}</span>` : '';
+                        item.querySelector('.item-resumo-barra').innerHTML = `${{badgeAmb}}${{partesBarra.join(' · ')}} · <strong>${{formatarMoeda(totalItem)}}</strong>`;
 
                         totalGeral += totalItem;
                         totalComGordura += Math.round(totalItem * (1 + gorduraPercentual / 100) * 100) / 100;
@@ -2078,23 +2647,77 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     const subtotalComGordura = totalComGordura;
                     const valorDesconto = subtotalComGordura * descontoPercentual / 100;
                     const totalFinal = subtotalComGordura - valorDesconto;
+                    ultimoTotalCalculado = Math.round(totalFinal * 100) / 100;
                     document.getElementById('subtotal-orcamento').textContent = formatarMoeda(subtotalComGordura);
                     document.getElementById('valor-desconto').textContent = formatarMoeda(valorDesconto);
                     document.getElementById('total-orcamento').textContent = formatarMoeda(totalFinal);
                     const entrada = Math.max(0, Math.min(totalFinal, Number(document.querySelector('[name="entrada_valor"]').value) || 0));
                     document.getElementById('entrada-prevista').textContent = formatarMoeda(entrada);
                     document.getElementById('saldo-entrega').textContent = formatarMoeda(totalFinal - entrada);
-                    salvarRascunho();
+                    const totalPecas = itens.querySelectorAll('.item-orcamento').length;
+                    const btnRodapePeca = document.getElementById('adicionar-item-rodape');
+                    if (btnRodapePeca) btnRodapePeca.textContent = totalPecas ? `+ Adicionar peça (${{totalPecas + 1}}ª peça)` : '+ Adicionar primeira peça';
+                    const barraQtd = document.getElementById('barra-qtd-pecas');
+                    if (barraQtd) barraQtd.textContent = `${{totalPecas}} ${{totalPecas === 1 ? 'peça' : 'peças'}}`;
+                    const barraTot = document.getElementById('barra-total-orcamento');
+                    if (barraTot) barraTot.textContent = formatarMoeda(totalFinal);
+                    const valTot = document.getElementById('validacao-total');
+                    if (valTot) valTot.textContent = formatarMoeda(totalFinal);
+                    if (typeof renderizarAgrupamentoAmbiente === 'function') renderizarAgrupamentoAmbiente();
+                    salvarRascunho(false);
+                    if (typeof aplicarFiltroPecas === 'function') aplicarFiltroPecas();
                 }};
 
                 const adicionarItem = (dadosItem = null, recolherAnteriores = true) => {{
+                    const ultimoItemExistente = !dadosItem && !restaurandoRascunho ? [...itens.querySelectorAll('.item-orcamento')].at(-1) : null;
+                    const ultimaPedra = ultimoItemExistente?.querySelector('[name="item_material_id"]')?.value || '';
+                    const ultimoAmbiente = ultimoItemExistente?.querySelector('[name="item_ambiente"]')?.value || '';
                     if (recolherAnteriores) {{
                         itens.querySelectorAll('.item-orcamento').forEach(outro => alternarRecolhido(outro, true));
                     }}
                     const fragmento = modeloItem.content.cloneNode(true);
                     const item = fragmento.querySelector('.item-orcamento');
 
-                    item.querySelector('.remover-item').addEventListener('click', e => {{ e.stopPropagation(); item.remove(); atualizar(); }});
+                    item.querySelector('.remover-item').addEventListener('click', e => {{
+                        e.stopPropagation();
+                        const todosItens = [...itens.querySelectorAll('.item-orcamento')];
+                        const indiceOriginal = todosItens.indexOf(item);
+                        const snapshot = coletarDadosItem(item);
+                        const nomeSnap = (snapshot.descricao || '').trim() || `Item ${{indiceOriginal + 1}}`;
+                        item.remove();
+                        rascunhoAlteradoPeloUsuario = true;
+                        atualizar();
+                        salvarRascunho(true);
+                        mostrarToastDesfazer(`"${{nomeSnap}}" removida.`, () => {{
+                            const atuais = [...itens.querySelectorAll('.item-orcamento')];
+                            const restaurado = adicionarItem(snapshot, false);
+                            const ref = atuais[indiceOriginal];
+                            if (ref) itens.insertBefore(restaurado, ref);
+                            alternarRecolhido(restaurado, false);
+                            atualizar();
+                            salvarRascunho(true);
+                            restaurado.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                        }});
+                    }});
+                    item.querySelector('.duplicar-item').addEventListener('click', e => {{
+                        e.stopPropagation();
+                        const baseDados = coletarDadosItem(item);
+                        const copiaDados = {{
+                            ...baseDados,
+                            descricao: baseDados.descricao.trim() ? `${{baseDados.descricao.trim()}} (cópia)` : '',
+                            quantidade_pecas: parseInt(item.querySelector('.qtd-valor').textContent) || 1,
+                        }};
+                        const campoBuscaPecas = document.getElementById('busca-pecas');
+                        if (campoBuscaPecas && campoBuscaPecas.value) campoBuscaPecas.value = '';
+                        const novoItem = adicionarItem(copiaDados, true);
+                        item.after(novoItem);
+                        alternarRecolhido(novoItem, false);
+                        rascunhoAlteradoPeloUsuario = true;
+                        atualizar();
+                        salvarRascunho(true);
+                        novoItem.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                        setTimeout(() => novoItem.querySelector('[name="item_descricao"]')?.focus({{ preventScroll: true }}), 80);
+                    }});
                     item.querySelector('.alternar-item').addEventListener('click', e => {{
                         e.stopPropagation();
                         const vaiAbrir = item.classList.contains('recolhido');
@@ -2136,7 +2759,28 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         conectarAjudaMedida(comp.querySelector('.complemento-comprimento'), () => comp.querySelector('.complemento-select').selectedOptions[0]?.dataset.unidade !== 'unidade');
                         conectarAjudaMedida(comp.querySelector('.complemento-largura'));
                         ligarBusca(comp.querySelector('.busca-adicional'), comp.querySelector('.complemento-select'));
-                        comp.querySelector('.remover-complemento').addEventListener('click', () => {{ comp.remove(); atualizar(); }});
+                        comp.querySelector('.remover-complemento').addEventListener('click', () => {{
+                            const listaComp = item.querySelector('.lista-complementos');
+                            const idxComp = [...listaComp.querySelectorAll('.complemento-linha')].indexOf(comp);
+                            const snapComp = {{
+                                adicional_id: comp.querySelector('.complemento-select').value,
+                                lado: comp.querySelector('.complemento-lado').value,
+                                descricao: comp.querySelector('.complemento-descricao').value,
+                                medida: comp.querySelector('.complemento-comprimento').value,
+                                largura: comp.querySelector('.complemento-largura').value,
+                            }};
+                            comp.remove();
+                            rascunhoAlteradoPeloUsuario = true;
+                            atualizar();
+                            salvarRascunho(true);
+                            mostrarToastDesfazer('Adicional removido.', () => {{
+                                const ref = [...listaComp.querySelectorAll('.complemento-linha')][idxComp];
+                                const novoComp = criarComplemento(snapComp);
+                                if (ref) listaComp.insertBefore(novoComp, ref);
+                                atualizar();
+                                salvarRascunho(true);
+                            }});
+                        }});
                         comp.addEventListener('input', atualizar);
                         comp.addEventListener('change', atualizar);
                         if (dadosComp) {{
@@ -2164,7 +2808,29 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         preencherSelectLados(selLado);
                         conectarAjudaMedida(acabamento.querySelector('.acabamento-quantidade'), () => acabamento.querySelector('.acabamento-select').selectedOptions[0]?.dataset.unidade !== 'unidade');
                         conectarAjudaMedida(acabamento.querySelector('.acabamento-largura'), () => acabamento.querySelector('.acabamento-select').selectedOptions[0]?.dataset.unidade === 'm²');
-                        acabamento.querySelector('.remover-acabamento').addEventListener('click', () => {{ acabamento.remove(); atualizar(); }});
+                        acabamento.querySelector('.remover-acabamento').addEventListener('click', () => {{
+                            const listaAcab = item.querySelector('.lista-acabamentos');
+                            const idxAcab = [...listaAcab.querySelectorAll('.acabamento-linha')].indexOf(acabamento);
+                            const snapAcab = {{
+                                acabamento_id: acabamento.querySelector('.acabamento-select').value,
+                                lado: acabamento.querySelector('.acabamento-lado').value,
+                                descricao: acabamento.querySelector('.acabamento-descricao').value,
+                                medida: acabamento.querySelector('.acabamento-quantidade').value,
+                                largura_m: acabamento.querySelector('.acabamento-largura').value,
+                                auxiliar: acabamento.querySelector('.acabamento-aux-flag').value === '1',
+                            }};
+                            acabamento.remove();
+                            rascunhoAlteradoPeloUsuario = true;
+                            atualizar();
+                            salvarRascunho(true);
+                            mostrarToastDesfazer('Acabamento removido.', () => {{
+                                const ref = [...listaAcab.querySelectorAll('.acabamento-linha')][idxAcab];
+                                const novoAcab = criarAcabamento(null, snapAcab);
+                                if (ref) listaAcab.insertBefore(novoAcab, ref);
+                                atualizar();
+                                salvarRascunho(true);
+                            }});
+                        }});
                         ligarBusca(acabamento.querySelector('.busca-acabamento'), acabamento.querySelector('.acabamento-select'));
                         acabamento.querySelector('.adicionar-sub-acabamento').addEventListener('click', () => criarAcabamento(acabamento));
                         acabamento.addEventListener('input', atualizar);
@@ -2213,6 +2879,7 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                     itens.append(item);
                     if (dadosItem) {{
                         item.querySelector('[name="item_descricao"]').value = dadosItem.descricao || '';
+                        if (item.querySelector('[name="item_ambiente"]')) item.querySelector('[name="item_ambiente"]').value = dadosItem.ambiente || '';
                         item.querySelector('[name="item_material_id"]').value = dadosItem.material_id || '';
                         item.querySelector('[name="item_comprimento"]').value = dadosItem.comprimento || 1;
                         item.querySelector('[name="item_largura"]').value = dadosItem.largura || 1;
@@ -2225,15 +2892,158 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                             const linha = criarAcabamento(origem, dadosAcabamento);
                             if (!dadosAcabamento.auxiliar) acabamentoPrincipal = linha;
                         }});
+                    }} else {{
+                        if (ultimaPedra) item.querySelector('[name="item_material_id"]').value = ultimaPedra;
+                        if (ultimoAmbiente && item.querySelector('[name="item_ambiente"]')) item.querySelector('[name="item_ambiente"]').value = ultimoAmbiente;
                     }}
                     atualizar();
                     if (!restaurandoRascunho && !dadosItem) {{
-                        item.scrollIntoView({{ behavior: 'smooth', block: 'nearest' }});
+                        item.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                        setTimeout(() => item.querySelector('[name="item_descricao"]')?.focus({{ preventScroll: true }}), 80);
                     }}
                     return item;
                 }};
 
-                document.getElementById('adicionar-item').addEventListener('click', () => adicionarItem(null, true));
+                const normalizarTexto = txt => String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+                const campoBuscaPecas = document.getElementById('busca-pecas');
+                const btnLimparBuscaPecas = document.getElementById('limpar-busca-pecas');
+                const infoBuscaPecas = document.getElementById('busca-pecas-info');
+                const vazioBuscaPecas = document.getElementById('busca-pecas-vazio');
+                const aplicarFiltroPecas = () => {{
+                    if (!campoBuscaPecas) return;
+                    const termo = normalizarTexto(campoBuscaPecas.value.trim());
+                    const todos = [...itens.querySelectorAll('.item-orcamento')];
+                    let visiveis = 0;
+                    todos.forEach((it, idx) => {{
+                        if (!termo) {{
+                            it.classList.remove('filtrado-fora');
+                            visiveis++;
+                            return;
+                        }}
+                        const partes = [
+                            `item ${{idx + 1}}`,
+                            String(idx + 1),
+                            it.querySelector('[name="item_descricao"]')?.value,
+                            it.querySelector('[name="item_ambiente"]')?.value,
+                            it.querySelector('[name="item_material_id"]')?.selectedOptions[0]?.textContent,
+                            it.querySelector('[name="item_observacao"]')?.value,
+                            ...[...it.querySelectorAll('.complemento-select')].map(s => s.selectedOptions[0]?.textContent),
+                            ...[...it.querySelectorAll('.complemento-descricao')].map(i => i.value),
+                            ...[...it.querySelectorAll('.acabamento-select')].map(s => s.selectedOptions[0]?.textContent),
+                            ...[...it.querySelectorAll('.acabamento-descricao')].map(i => i.value),
+                        ];
+                        const bate = normalizarTexto(partes.join(' ')).includes(termo);
+                        it.classList.toggle('filtrado-fora', !bate);
+                        if (bate) visiveis++;
+                    }});
+                    if (btnLimparBuscaPecas) btnLimparBuscaPecas.hidden = !termo;
+                    if (vazioBuscaPecas) vazioBuscaPecas.hidden = !termo || visiveis > 0;
+                    if (infoBuscaPecas) infoBuscaPecas.textContent = termo ? `${{visiveis}} de ${{todos.length}} peças` : '';
+                }};
+                campoBuscaPecas?.addEventListener('input', aplicarFiltroPecas);
+                btnLimparBuscaPecas?.addEventListener('click', () => {{
+                    campoBuscaPecas.value = '';
+                    aplicarFiltroPecas();
+                    campoBuscaPecas.focus();
+                }});
+                const btnModoLista = document.getElementById('modo-lista');
+                const btnModoAmbiente = document.getElementById('modo-ambiente');
+                const renderizarAgrupamentoAmbiente = () => {{
+                    itens.querySelectorAll('.grupo-ambiente-cabecalho').forEach(el => el.remove());
+                    const todosItens = [...itens.querySelectorAll('.item-orcamento')];
+                    if (modoAgrupamento !== 'ambiente') {{
+                        todosItens.forEach(it => {{
+                            it.style.order = '';
+                            it.classList.remove('grupo-recolhido');
+                        }});
+                        return;
+                    }}
+                    const grupos = new Map();
+                    todosItens.forEach(it => {{
+                        const amb = (it.dataset.ambienteItem || '').trim() || 'Sem ambiente';
+                        if (!grupos.has(amb)) grupos.set(amb, []);
+                        grupos.get(amb).push(it);
+                    }});
+                    const nomesOrdenados = [...grupos.keys()].sort((a, b) => {{
+                        if (a === 'Sem ambiente') return 1;
+                        if (b === 'Sem ambiente') return -1;
+                        return a.localeCompare(b, 'pt-BR');
+                    }});
+                    let ordem = 1;
+                    nomesOrdenados.forEach(nomeGrupo => {{
+                        const pecasGrupo = grupos.get(nomeGrupo);
+                        const subtotalGrupo = pecasGrupo.reduce((s, el) => s + (Number(el.dataset.valorItem) || 0), 0);
+                        const recolhido = gruposAmbienteRecolhidos.has(nomeGrupo);
+                        const header = document.createElement('div');
+                        header.className = 'grupo-ambiente-cabecalho';
+                        header.style.order = String(ordem++);
+                        const tituloSpan = document.createElement('span');
+                        tituloSpan.textContent = `${{recolhido ? '▸' : '▾'}} ${{nomeGrupo}}`;
+                        const metaSpan = document.createElement('span');
+                        metaSpan.className = 'grupo-ambiente-meta';
+                        metaSpan.textContent = `${{pecasGrupo.length}} ${{pecasGrupo.length === 1 ? 'peça' : 'peças'}} · ${{formatarMoeda(subtotalGrupo)}}`;
+                        header.append(tituloSpan, metaSpan);
+                        header.addEventListener('click', () => {{
+                            if (gruposAmbienteRecolhidos.has(nomeGrupo)) gruposAmbienteRecolhidos.delete(nomeGrupo);
+                            else gruposAmbienteRecolhidos.add(nomeGrupo);
+                            renderizarAgrupamentoAmbiente();
+                        }});
+                        itens.append(header);
+                        pecasGrupo.forEach(it => {{
+                            it.style.order = String(ordem++);
+                            it.classList.toggle('grupo-recolhido', recolhido);
+                        }});
+                    }});
+                }};
+                btnModoLista?.addEventListener('click', () => {{
+                    modoAgrupamento = 'lista';
+                    btnModoLista.classList.add('ativo');
+                    btnModoAmbiente?.classList.remove('ativo');
+                    renderizarAgrupamentoAmbiente();
+                }});
+                btnModoAmbiente?.addEventListener('click', () => {{
+                    modoAgrupamento = 'ambiente';
+                    btnModoAmbiente.classList.add('ativo');
+                    btnModoLista?.classList.remove('ativo');
+                    renderizarAgrupamentoAmbiente();
+                }});
+                document.getElementById('ir-pagamento')?.addEventListener('click', () => {{
+                    document.getElementById('secao-pagamento')?.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+                }});
+                document.getElementById('voltar-topo')?.addEventListener('click', () => {{
+                    document.getElementById('topo-orcamento')?.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+                }});
+                document.querySelectorAll('[data-entrada-pct]').forEach(btn => {{
+                    btn.addEventListener('click', () => {{
+                        const pct = Number(btn.dataset.entradaPct) || 0;
+                        const valorEntrada = Math.round((ultimoTotalCalculado * pct / 100) * 100) / 100;
+                        const campoEntrada = document.querySelector('[name="entrada_valor"]');
+                        if (campoEntrada) {{
+                            campoEntrada.value = valorEntrada.toFixed(2);
+                            rascunhoAlteradoPeloUsuario = true;
+                            atualizar();
+                            salvarRascunho(true);
+                        }}
+                    }});
+                }});
+                document.querySelectorAll('.descartar-rascunho').forEach(btn => {{
+                    btn.addEventListener('click', () => {{
+                        const rid = btn.dataset.rascunhoId;
+                        fetch('/excluir_rascunho_orcamento', {{
+                            method: 'POST',
+                            headers: {{ 'Content-Type': 'application/json' }},
+                            body: JSON.stringify({{ id: rid }})
+                        }}).then(() => {{
+                            try {{ localStorage.removeItem(`orcamento-rascunho-v2:${{vendedorAtualId}}:${{rid}}`); }} catch {{}}
+                            btn.closest('.rascunho-card')?.remove();
+                            const restam = document.querySelectorAll('.rascunho-card').length;
+                            const qtdEl = document.querySelector('.rascunhos-qtd');
+                            if (qtdEl) qtdEl.textContent = `(${{restam}})`;
+                            if (restam === 0) document.getElementById('painel-rascunhos')?.remove();
+                        }});
+                    }});
+                }});
+                document.getElementById('adicionar-item-rodape')?.addEventListener('click', () => {{ rascunhoAlteradoPeloUsuario = true; adicionarItem(null, true); salvarRascunho(true); }});
                 document.getElementById('recolher-todos').addEventListener('click', () => {{
                     itens.querySelectorAll('.item-orcamento').forEach(it => alternarRecolhido(it, true));
                 }});
@@ -2249,9 +3059,466 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 document.querySelector('[name="entrada_valor"]').addEventListener('input', atualizar);
                 document.querySelector('[name="desconto_percentual"]').addEventListener('input', atualizar);
                 document.querySelector('[name="gordura_percentual"]').addEventListener('input', atualizar);
-                formulario.addEventListener('input', salvarRascunho);
-                formulario.addEventListener('change', salvarRascunho);
-                formulario.addEventListener('submit', salvarRascunho);
+                formulario.addEventListener('input', () => salvarRascunho(true));
+                formulario.addEventListener('change', () => salvarRascunho(true));
+                const backdropVal = document.getElementById('validacao-backdrop');
+                const listaVal = document.getElementById('validacao-lista');
+                const tituloVal = document.getElementById('validacao-titulo');
+                const subtituloVal = document.getElementById('validacao-subtitulo');
+                const btnConfirmarVal = document.getElementById('validacao-confirmar');
+                let idsIniciaisVal = [];
+                let errosIniciaisMapa = new Map();
+
+                const fecharValidacao = () => {{
+                    backdropVal.classList.remove('visible');
+                    backdropVal.setAttribute('aria-hidden', 'true');
+                    document.body.style.overflow = '';
+                }};
+
+                const obterTotalFinalAtual = () => {{
+                    atualizar();
+                    const texto = document.getElementById('total-orcamento').textContent || 'R$ 0,00';
+                    const limpo = texto.replace(/[^0-9,-]/g, '').replace(',', '.');
+                    return Math.round((parseFloat(limpo) || 0) * 100) / 100;
+                }};
+
+                const coletarPendencias = () => {{
+                    const pendencias = [];
+                    const totalFinal = obterTotalFinalAtual();
+
+                    const selCliente = formulario.querySelector('[name="cliente_id"]');
+                    if (!selCliente.value.trim()) {{
+                        pendencias.push({{
+                            id: 'geral-cliente',
+                            titulo: '1. Cliente não selecionado',
+                            motivo: 'Escolha um cliente para gerar o orçamento.',
+                            el: selCliente,
+                            tipo: 'select'
+                        }});
+                    }}
+
+                    const listaItens = [...itens.querySelectorAll('.item-orcamento')];
+                    listaItens.forEach(it => it.classList.remove('com-erro'));
+
+                    if (!listaItens.length) {{
+                        pendencias.push({{
+                            id: 'geral-sem-itens',
+                            titulo: '2. Nenhuma peça adicionada',
+                            motivo: 'Adicione pelo menos uma peça antes de gerar o orçamento.',
+                            el: null,
+                            tipo: 'acao'
+                        }});
+                    }}
+
+                    listaItens.forEach((item, idx) => {{
+                        const campoDesc = item.querySelector('[name="item_descricao"]');
+                        const selMat = item.querySelector('[name="item_material_id"]');
+                        const campoComp = item.querySelector('[name="item_comprimento"]');
+                        const campoLarg = item.querySelector('[name="item_largura"]');
+                        const nomeItem = campoDesc.value.trim() ? `Item ${{idx + 1}} · ${{campoDesc.value.trim()}}` : `Item ${{idx + 1}}`;
+                        const errosAntes = pendencias.length;
+
+                        if (!campoDesc.value.trim()) {{
+                            pendencias.push({{
+                                id: `item-${{idx}}-desc`,
+                                titulo: `${{nomeItem}} · Nome da peça vazio`,
+                                motivo: 'Informe o nome da peça (ex.: Bancada da cozinha, Soleira).',
+                                el: campoDesc,
+                                item,
+                                tipo: 'text',
+                                placeholder: 'Ex.: Bancada da cozinha'
+                            }});
+                        }}
+                        if (!selMat.value.trim()) {{
+                            pendencias.push({{
+                                id: `item-${{idx}}-mat`,
+                                titulo: `${{nomeItem}} · Pedra ou rodapé não selecionado`,
+                                motivo: 'Escolha um material cadastrado.',
+                                el: selMat,
+                                item,
+                                tipo: 'select'
+                            }});
+                        }}
+                        const vComp = Number(campoComp.value);
+                        if (!campoComp.value || !Number.isFinite(vComp) || vComp <= 0) {{
+                            pendencias.push({{
+                                id: `item-${{idx}}-comp`,
+                                titulo: `${{nomeItem}} · Comprimento inválido`,
+                                motivo: 'O comprimento deve ser maior que zero (em metros).',
+                                el: campoComp,
+                                item,
+                                tipo: 'number',
+                                step: '0.0001'
+                            }});
+                        }}
+                        if (!campoLarg.readOnly) {{
+                            const vLarg = Number(campoLarg.value);
+                            if (!campoLarg.value || !Number.isFinite(vLarg) || vLarg <= 0) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-larg`,
+                                    titulo: `${{nomeItem}} · Largura inválida`,
+                                    motivo: 'A largura deve ser maior que zero (em metros).',
+                                    el: campoLarg,
+                                    item,
+                                    tipo: 'number',
+                                    step: '0.0001'
+                                }});
+                            }}
+                        }}
+
+                        item.querySelectorAll('.complemento-linha').forEach((linha, cIdx) => {{
+                            const sel = linha.querySelector('.complemento-select');
+                            const desc = linha.querySelector('.complemento-descricao');
+                            const med = linha.querySelector('.complemento-comprimento');
+                            const larg = linha.querySelector('.complemento-largura');
+                            const opc = sel.selectedOptions[0];
+                            const unid = opc?.dataset.unidade || 'm²';
+                            const porUn = unid === 'unidade';
+                            const porArea = unid === 'm²' || unid === 'm² + linear';
+                            const rot = `${{nomeItem}} · Adicional ${{cIdx + 1}}`;
+
+                            if (!sel.value && !desc.value.trim()) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-comp-${{cIdx}}-desc`,
+                                    titulo: `${{rot}} · Nome obrigatório`,
+                                    motivo: 'Adicional personalizado precisa de um nome.',
+                                    el: desc,
+                                    item,
+                                    tipo: 'text',
+                                    placeholder: 'Ex.: Saia, Frontão'
+                                }});
+                            }}
+                            const vMed = Number(med.value);
+                            if (!med.value || !Number.isFinite(vMed) || vMed <= 0 || (porUn && !Number.isInteger(vMed))) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-comp-${{cIdx}}-med`,
+                                    titulo: `${{rot}} · ${{porUn ? 'Quantidade inválida (use inteiro)' : 'Comprimento inválido'}}`,
+                                    motivo: porUn ? 'Digite um número inteiro maior que zero.' : 'A medida deve ser maior que zero.',
+                                    el: med,
+                                    item,
+                                    tipo: 'number',
+                                    step: porUn ? '1' : '0.0001'
+                                }});
+                            }}
+                            if (porArea && unid !== 'm² + linear') {{
+                                const vL = Number(larg.value);
+                                if (!larg.value || !Number.isFinite(vL) || vL <= 0) {{
+                                    pendencias.push({{
+                                        id: `item-${{idx}}-comp-${{cIdx}}-larg`,
+                                        titulo: `${{rot}} · Largura inválida`,
+                                        motivo: 'A largura do adicional deve ser maior que zero.',
+                                        el: larg,
+                                        item,
+                                        tipo: 'number',
+                                        step: '0.0001'
+                                    }});
+                                }}
+                            }}
+                        }});
+
+                        item.querySelectorAll('.acabamento-linha').forEach((linha, aIdx) => {{
+                            const sel = linha.querySelector('.acabamento-select');
+                            const desc = linha.querySelector('.acabamento-descricao');
+                            const med = linha.querySelector('.acabamento-quantidade');
+                            const larg = linha.querySelector('.acabamento-largura');
+                            const opc = sel.selectedOptions[0];
+                            const unid = opc?.dataset.unidade || 'metro linear';
+                            const porUn = unid === 'unidade';
+                            const rot = `${{nomeItem}} · Acabamento ${{aIdx + 1}}`;
+
+                            if (!sel.value) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-acab-${{aIdx}}-id`,
+                                    titulo: `${{rot}} · Serviço não selecionado`,
+                                    motivo: 'Escolha um acabamento ou serviço cadastrado.',
+                                    el: sel,
+                                    item,
+                                    tipo: 'select'
+                                }});
+                            }}
+                            if (!desc.hidden && !desc.value.trim()) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-acab-${{aIdx}}-desc`,
+                                    titulo: `${{rot}} · Descrição / local vazio`,
+                                    motivo: 'Informe onde será aplicado o acabamento.',
+                                    el: desc,
+                                    item,
+                                    tipo: 'text',
+                                    placeholder: 'Ex.: frente, recorte central'
+                                }});
+                            }}
+                            const vMed = Number(med.value);
+                            if (!med.value || !Number.isFinite(vMed) || vMed <= 0 || (porUn && !Number.isInteger(vMed))) {{
+                                pendencias.push({{
+                                    id: `item-${{idx}}-acab-${{aIdx}}-med`,
+                                    titulo: `${{rot}} · ${{porUn ? 'Quantidade inválida (use inteiro)' : 'Medida inválida'}}`,
+                                    motivo: porUn ? 'Digite um número inteiro maior que zero.' : 'A medida deve ser maior que zero.',
+                                    el: med,
+                                    item,
+                                    tipo: 'number',
+                                    step: porUn ? '1' : '0.0001'
+                                }});
+                            }}
+                            if (unid === 'm²') {{
+                                const vL = Number(larg.value);
+                                if (!larg.value || !Number.isFinite(vL) || vL <= 0) {{
+                                    pendencias.push({{
+                                        id: `item-${{idx}}-acab-${{aIdx}}-larg`,
+                                        titulo: `${{rot}} · Largura inválida`,
+                                        motivo: 'A largura do acabamento em m² deve ser maior que zero.',
+                                        el: larg,
+                                        item,
+                                        tipo: 'number',
+                                        step: '0.0001'
+                                    }});
+                                }}
+                            }}
+                        }});
+
+                        if (pendencias.length > errosAntes) item.classList.add('com-erro');
+                    }});
+
+                    const selForma = formulario.querySelector('[name="forma_pagamento_id"]');
+                    if (!selForma.value.trim()) {{
+                        pendencias.push({{
+                            id: 'pag-forma',
+                            titulo: '3. Forma de pagamento não selecionada',
+                            motivo: 'Escolha uma forma de pagamento.',
+                            el: selForma,
+                            tipo: 'select'
+                        }});
+                    }}
+
+                    const campoDescPct = formulario.querySelector('[name="desconto_percentual"]');
+                    const vDescPct = Number(campoDescPct.value || 0);
+                    if (!Number.isFinite(vDescPct) || vDescPct < 0 || vDescPct > 100) {{
+                        pendencias.push({{
+                            id: 'pag-desc',
+                            titulo: '3. Desconto fora do limite',
+                            motivo: 'Informe um valor entre 0% e 100%.',
+                            el: campoDescPct,
+                            tipo: 'number',
+                            step: '0.01'
+                        }});
+                    }}
+
+                    const campoGord = formulario.querySelector('[name="gordura_percentual"]');
+                    const vGord = Number(campoGord.value || 0);
+                    if (!Number.isFinite(vGord) || vGord < 0) {{
+                        pendencias.push({{
+                            id: 'pag-gord',
+                            titulo: '3. Gordura interna inválida',
+                            motivo: 'A margem adicional não pode ser negativa (pode passar de 100%).',
+                            el: campoGord,
+                            tipo: 'number',
+                            step: '0.01'
+                        }});
+                    }}
+
+                    const campoPrazo = formulario.querySelector('[name="prazo_entrega_dias"]');
+                    const vPrazo = Number(campoPrazo.value);
+                    if (!campoPrazo.value || !Number.isInteger(vPrazo) || vPrazo < 1) {{
+                        pendencias.push({{
+                            id: 'pag-prazo',
+                            titulo: '3. Prazo de entrega inválido',
+                            motivo: 'Informe um número inteiro de dias (mínimo 1).',
+                            el: campoPrazo,
+                            tipo: 'number',
+                            step: '1'
+                        }});
+                    }}
+
+                    const campoEntrada = formulario.querySelector('[name="entrada_valor"]');
+                    const vEntrada = Number(campoEntrada.value || 0);
+                    if (!Number.isFinite(vEntrada) || vEntrada < 0) {{
+                        pendencias.push({{
+                            id: 'pag-entrada-neg',
+                            titulo: '3. Entrada inválida',
+                            motivo: 'O valor da entrada não pode ser negativo.',
+                            el: campoEntrada,
+                            tipo: 'number',
+                            step: '0.01'
+                        }});
+                    }} else if (totalFinal > 0 && vEntrada - totalFinal > 0.001) {{
+                        const excesso = Math.round((vEntrada - totalFinal) * 100) / 100;
+                        pendencias.push({{
+                            id: 'pag-entrada-maior',
+                            titulo: '3. Entrada maior que o total do orçamento',
+                            motivo: `Você informou ${{formatarMoeda(vEntrada)}}, mas o total é ${{formatarMoeda(totalFinal)}} (${{formatarMoeda(excesso)}} a mais).`,
+                            el: campoEntrada,
+                            tipo: 'number',
+                            step: '0.01',
+                            excesso: true,
+                            totalFinal
+                        }});
+                    }}
+
+                    return {{ pendencias, totalFinal }};
+                }};
+
+                const atualizarEstadoModal = () => {{
+                    const {{ pendencias, totalFinal }} = coletarPendencias();
+                    const mapaAtuais = new Map(pendencias.map(p => [p.id, p]));
+                    document.getElementById('validacao-total').textContent = formatarMoeda(totalFinal);
+                    const restantes = pendencias.length;
+                    tituloVal.textContent = restantes === 0 ? 'Tudo pronto para gerar o orçamento' : 'Revisão necessária antes de gerar';
+                    subtituloVal.textContent = restantes === 0
+                        ? 'Todas as pendências foram corrigidas. Seus dados estão preservados.'
+                        : `${{restantes}} ${{restantes === 1 ? 'pendência encontrada' : 'pendências encontradas'}} · Corrija abaixo sem perder o orçamento`;
+                    btnConfirmarVal.disabled = restantes > 0;
+                    btnConfirmarVal.textContent = restantes === 0 ? 'Confirmar e gerar orçamento' : `Corrija ${{restantes}} ${{restantes === 1 ? 'item' : 'itens'}}`;
+
+                    listaVal.querySelectorAll('.validacao-card').forEach(card => {{
+                        const id = card.dataset.erroId;
+                        const atual = mapaAtuais.get(id);
+                        const resolvido = !atual;
+                        card.classList.toggle('resolvido', resolvido);
+                        card.classList.toggle('excesso', !resolvido && Boolean(atual.excesso));
+                        const msg = card.querySelector('.validacao-motivo');
+                        if (msg) msg.textContent = resolvido ? 'Campo corrigido.' : atual.motivo;
+                    }});
+
+                    pendencias.forEach(p => {{
+                        if (!listaVal.querySelector(`[data-erro-id="${{p.id}}"]`)) {{
+                            listaVal.append(criarCardErro(p));
+                        }}
+                    }});
+                }};
+
+                const criarCardErro = p => {{
+                    const card = document.createElement('div');
+                    card.className = `validacao-card${{p.excesso ? ' excesso' : ''}}`;
+                    card.dataset.erroId = p.id;
+
+                    const topo = document.createElement('div');
+                    topo.className = 'validacao-card-topo';
+                    const info = document.createElement('div');
+                    const strong = document.createElement('strong');
+                    strong.textContent = p.titulo;
+                    const small = document.createElement('small');
+                    small.className = 'validacao-motivo';
+                    small.textContent = p.motivo;
+                    info.append(strong, small);
+                    topo.append(info);
+
+                    if (p.item) {{
+                        const ver = document.createElement('button');
+                        ver.type = 'button';
+                        ver.className = 'validacao-ver-item';
+                        ver.textContent = 'Ver item';
+                        ver.addEventListener('click', () => {{
+                            if (campoBuscaPecas && campoBuscaPecas.value) {{
+                                campoBuscaPecas.value = '';
+                                aplicarFiltroPecas();
+                            }}
+                            fecharValidacao();
+                            alternarRecolhido(p.item, false);
+                            p.item.classList.add('destaque-revisao');
+                            p.item.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                            setTimeout(() => p.item.classList.remove('destaque-revisao'), 2400);
+                        }});
+                        topo.append(ver);
+                    }}
+                    card.append(topo);
+
+                    if (p.el) {{
+                        const ctrl = document.createElement('div');
+                        ctrl.className = 'validacao-controle';
+                        let input;
+                        if (p.tipo === 'select') {{
+                            input = p.el.cloneNode(true);
+                            input.removeAttribute('name');
+                            input.removeAttribute('id');
+                            input.value = p.el.value;
+                            input.addEventListener('change', () => {{
+                                p.el.value = input.value;
+                                p.el.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                                atualizarEstadoModal();
+                            }});
+                        }} else {{
+                            input = document.createElement('input');
+                            input.type = p.tipo || 'text';
+                            if (p.step) input.step = p.step;
+                            if (p.placeholder) input.placeholder = p.placeholder;
+                            input.value = p.el.value;
+                            input.addEventListener('input', () => {{
+                                p.el.value = input.value;
+                                p.el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                                atualizarEstadoModal();
+                            }});
+                        }}
+                        ctrl.append(input);
+
+                        if (p.excesso) {{
+                            const btnAjustar = document.createElement('button');
+                            btnAjustar.type = 'button';
+                            btnAjustar.className = 'validacao-atalho';
+                            btnAjustar.textContent = `Ajustar para ${{formatarMoeda(p.totalFinal)}}`;
+                            btnAjustar.addEventListener('click', () => {{
+                                const val = p.totalFinal.toFixed(2);
+                                p.el.value = val;
+                                input.value = val;
+                                p.el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                                atualizarEstadoModal();
+                            }});
+                            const btnZerar = document.createElement('button');
+                            btnZerar.type = 'button';
+                            btnZerar.className = 'btn-discreto validacao-atalho';
+                            btnZerar.textContent = 'Zerar';
+                            btnZerar.addEventListener('click', () => {{
+                                p.el.value = '0.00';
+                                input.value = '0.00';
+                                p.el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                                atualizarEstadoModal();
+                            }});
+                            ctrl.append(btnAjustar, btnZerar);
+                        }}
+                        card.append(ctrl);
+                    }}
+                    return card;
+                }};
+
+                const abrirValidacao = pendencias => {{
+                    listaVal.innerHTML = '';
+                    idsIniciaisVal = pendencias.map(p => p.id);
+                    errosIniciaisMapa = new Map(pendencias.map(p => [p.id, p]));
+                    pendencias.forEach(p => listaVal.append(criarCardErro(p)));
+                    atualizarEstadoModal();
+                    backdropVal.classList.add('visible');
+                    backdropVal.setAttribute('aria-hidden', 'false');
+                    document.body.style.overflow = 'hidden';
+                    document.getElementById('validacao-fechar').focus();
+                }};
+
+                document.getElementById('validacao-fechar').addEventListener('click', fecharValidacao);
+                document.getElementById('validacao-voltar').addEventListener('click', fecharValidacao);
+                backdropVal.addEventListener('click', e => {{ if (e.target === backdropVal) fecharValidacao(); }});
+                document.addEventListener('keydown', e => {{ if (e.key === 'Escape' && backdropVal.classList.contains('visible')) fecharValidacao(); }});
+                btnConfirmarVal.addEventListener('click', () => {{
+                    const {{ pendencias }} = coletarPendencias();
+                    if (pendencias.length > 0) {{
+                        atualizarEstadoModal();
+                        return;
+                    }}
+                    envioLiberado = true;
+                    if (timerAutosaveServidor) {{ clearTimeout(timerAutosaveServidor); timerAutosaveServidor = null; }}
+                    fecharValidacao();
+                    salvarRascunho(false);
+                    formulario.submit();
+                }});
+
+                formulario.addEventListener('submit', evento => {{
+                    if (envioLiberado) return;
+                    const {{ pendencias }} = coletarPendencias();
+                    if (pendencias.length > 0) {{
+                        evento.preventDefault();
+                        abrirValidacao(pendencias);
+                        return;
+                    }}
+                    envioLiberado = true;
+                    if (timerAutosaveServidor) {{ clearTimeout(timerAutosaveServidor); timerAutosaveServidor = null; }}
+                    salvarRascunho(false);
+                }});
 
                 if (dadosEdicao) {{
                     document.querySelector('[name="cliente_id"]').value = dadosEdicao.cliente_id || '';
@@ -2265,11 +3532,24 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                 }} else {{
                     const parametros = new URLSearchParams(window.location.search);
                     if (parametros.get('novo') === '1') {{
-                        sessionStorage.removeItem(chaveRascunho);
+                        try {{
+                            localStorage.removeItem(chaveRascunho);
+                            localStorage.removeItem(chaveRascunhoLegado);
+                            sessionStorage.removeItem(chaveRascunhoLegado);
+                        }} catch {{}}
                         history.replaceState(null, '', '/orcamentos');
                     }}
-                    let rascunho = null;
-                    try {{ rascunho = JSON.parse(sessionStorage.getItem(chaveRascunho) || 'null'); }} catch {{}}
+                    let rascunho = rascunhoServidor;
+                    if (!rascunho) {{
+                        try {{
+                            rascunho = JSON.parse(
+                                localStorage.getItem(chaveRascunho)
+                                || localStorage.getItem(chaveRascunhoLegado)
+                                || sessionStorage.getItem(chaveRascunhoLegado)
+                                || 'null'
+                            );
+                        }} catch {{}}
+                    }}
                     if (rascunho && Array.isArray(rascunho.itens) && rascunho.itens.length) {{
                         restaurandoRascunho = true;
                         document.querySelector('[name="cliente_id"]').value = rascunho.cliente_id || '';
@@ -2282,7 +3562,11 @@ def renderizar_orcamentos(usuario=None, cliente_selecionado='', baixar='', edita
                         document.querySelector('[name="observacoes"]').value = rascunho.observacoes || '';
                         rascunho.itens.forEach(d => adicionarItem(d, true));
                         restaurandoRascunho = false;
+                        rascunhoAlteradoPeloUsuario = rascunhoTemConteudo(rascunho);
                         atualizar();
+                        if (rascunhoServidor) {{
+                            atualizarStatusAutosave('Rascunho carregado · salvo automaticamente', false, true);
+                        }}
                     }} else {{
                         adicionarItem(null, false);
                     }}
@@ -2605,7 +3889,7 @@ def renderizar_pagina(caminho, usuario=None, parametros=None):
     if rota == '/inicio':
         return renderizar_inicio(usuario)
     if rota == '/orcamentos':
-        return renderizar_orcamentos(usuario, (parametros or {}).get('cliente', [''])[0], (parametros or {}).get('baixar', [''])[0], (parametros or {}).get('editar', [''])[0], (parametros or {}).get('sucesso', [''])[0] == '1')
+        return renderizar_orcamentos(usuario, (parametros or {}).get('cliente', [''])[0], (parametros or {}).get('baixar', [''])[0], (parametros or {}).get('editar', [''])[0], (parametros or {}).get('sucesso', [''])[0] == '1', (parametros or {}).get('rascunho', [''])[0])
     if rota == '/clientes':
         return renderizar_clientes(usuario)
     if rota == '/historico':
@@ -2804,7 +4088,8 @@ class MeuServidor(SimpleHTTPRequestHandler):
     def processar_post(self):
         tamanho_dados = int(self.headers.get('Content-Length', 0))
         dados_brutos = self.rfile.read(tamanho_dados).decode('utf-8')
-        dados = parse_qs(dados_brutos, keep_blank_values=True)
+        content_type = (self.headers.get('Content-Type') or '').lower()
+        dados = {} if 'application/json' in content_type else parse_qs(dados_brutos, keep_blank_values=True)
 
         def valor(chave, padrao=''):
             return dados.get(chave, [padrao])[0]
@@ -2940,6 +4225,8 @@ class MeuServidor(SimpleHTTPRequestHandler):
             '/alterar_material': '/materiais',
             '/excluir_material': '/materiais',
             '/salvar_orcamento': '/orcamentos',
+            '/salvar_rascunho_orcamento': '/orcamentos',
+            '/excluir_rascunho_orcamento': '/orcamentos',
             '/salvar_forma_pagamento': '/financeiro',
             '/salvar_modelo_pdf': '/gerencial',
             '/alterar_forma_pagamento': '/financeiro',
@@ -2959,6 +4246,25 @@ class MeuServidor(SimpleHTTPRequestHandler):
             return
         if rota_permitida == '/funcionarios' and not usuario.get('administrador'):
             self.send_error(403, 'Apenas administradores podem gerenciar funcionários')
+            return
+
+        if caminho in ('/salvar_rascunho_orcamento', '/excluir_rascunho_orcamento'):
+            try:
+                payload_json = json.loads(dados_brutos or '{}')
+            except json.JSONDecodeError:
+                payload_json = {}
+            rid = str(payload_json.get('id', '')).strip()
+            if caminho == '/salvar_rascunho_orcamento':
+                reg = salvar_rascunho_vendedor(usuario, rid, payload_json.get('rascunho') or {})
+                resposta = json.dumps({'ok': bool(reg), 'id': rid, 'atualizado_em': reg['atualizado_em'] if reg else ''}).encode('utf-8')
+            else:
+                ok = excluir_rascunho_vendedor(usuario, rid)
+                resposta = json.dumps({'ok': ok, 'id': rid}).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(resposta)))
+            self.end_headers()
+            self.wfile.write(resposta)
             return
 
         if caminho == '/salvar_cliente':
@@ -3366,6 +4672,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 comprimentos = dados.get('item_comprimento', [])
                 larguras = dados.get('item_largura', [])
                 observacoes_itens = dados.get('item_observacao', [])
+                ambientes_itens = dados.get('item_ambiente', [])
                 quantidades_pecas = dados.get('item_quantidade_pecas', [])
                 
                 if not (len(materiais_ids) == len(descricoes) == len(comprimentos) == len(larguras)):
@@ -3377,6 +4684,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
                     largura = float(larguras[indice])
                     descricao = descricoes[indice].strip()
                     observacao_item = observacoes_itens[indice].strip() if indice < len(observacoes_itens) else ''
+                    ambiente_item = ambientes_itens[indice].strip()[:100] if indice < len(ambientes_itens) else ''
                     qtd_pecas = int(quantidades_pecas[indice]) if indice < len(quantidades_pecas) and quantidades_pecas[indice] else 1
                     
                     if not material or not descricao or comprimento <= 0 or largura <= 0 or qtd_pecas < 1:
@@ -3564,6 +4872,7 @@ class MeuServidor(SimpleHTTPRequestHandler):
 
                     itens.append({
                         'descricao': descricao,
+                        'ambiente': ambiente_item,
                         'observacao_item': observacao_item,
                         'material_id': material['id'],
                         'material_nome': material['nome'],
@@ -3598,7 +4907,8 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 prazo_entrega_dias = 0
                 desconto_percentual = -1
                 gordura_percentual = -1
-            if not (0 <= desconto_percentual <= 100 and 0 <= gordura_percentual <= 100):
+            gordura_valida = (gordura_percentual == gordura_percentual) and (0 <= gordura_percentual < 1e9)
+            if not (0 <= desconto_percentual <= 100 and gordura_valida):
                 itens = []
             
             subtotal_itens = round(valor_total, 2)
@@ -3667,9 +4977,30 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 else:
                     banco_orcamentos.append(dados_orcamento)
                     registrar_auditoria(usuario, 'criou', 'orçamento', numero, f'{cliente["nome"]} - {moeda(total_final)}')
+                rascunho_id_enviado = valor('rascunho_id').strip()
+                if rascunho_id_enviado:
+                    excluir_rascunho_vendedor(usuario, rascunho_id_enviado)
 
             if not numero_novo:
-                self.pagina_erro(400, 'O orçamento não foi salvo. Confira cliente, medidas, descrições dos acabamentos, forma de pagamento, entrada (não pode passar do total) e prazo.')
+                motivos = []
+                if not cliente:
+                    motivos.append('Cliente não selecionado.')
+                if not itens:
+                    motivos.append('Há item, adicional ou acabamento com nome, material ou medida inválida.')
+                if not forma_pagamento:
+                    motivos.append('Forma de pagamento não selecionada.')
+                if entrada_valor < 0:
+                    motivos.append('Entrada negativa.')
+                elif total_final > 0 and entrada_valor > total_final:
+                    motivos.append(f'Entrada ({moeda(entrada_valor)}) maior que o total ({moeda(total_final)}).')
+                if prazo_entrega_dias <= 0:
+                    motivos.append('Prazo de entrega inválido.')
+                if not (0 <= desconto_percentual <= 100):
+                    motivos.append('Desconto fora do intervalo de 0% a 100%.')
+                if not ((gordura_percentual == gordura_percentual) and (0 <= gordura_percentual < 1e9)):
+                    motivos.append('Gordura interna inválida (não pode ser negativa).')
+                mensagem_detalhada = 'O orçamento não foi salvo. Pendências: ' + (' '.join(motivos) if motivos else 'revise os campos e tente novamente.')
+                self.pagina_erro(400, mensagem_detalhada)
                 return
             self.send_response(303)
             self.send_header('Location', '/orcamentos' + (f'?sucesso=1&baixar={numero_novo}' if numero_novo else ''))
