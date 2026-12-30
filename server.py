@@ -13,6 +13,8 @@ import json
 import secrets
 import threading
 import time
+from functools import lru_cache
+from io import BytesIO
 from armazenamento import Armazenamento
 import traceback
 import unicodedata
@@ -401,89 +403,27 @@ def preco_material_exibicao(material):
     sufixo = {'m²': '/m²', 'metro linear': '/m', 'unidade': '/un.'}.get(unidade, '')
     return f'{preco}{sufixo}'
 
+@lru_cache(maxsize=1)
 def carregar_logo_pdf():
+    """Recorta e reduz o logo uma única vez; os próximos PDFs usam o resultado guardado."""
     if not os.path.isfile(LOGO_FILE):
         return None
-    import struct
-    import zlib
-
-    with open(LOGO_FILE, 'rb') as arquivo:
-        dados = arquivo.read()
-    if not dados.startswith(b'\x89PNG\r\n\x1a\n'):
+    try:
+        from PIL import Image
+        with Image.open(LOGO_FILE) as original:
+            imagem = original.convert('RGBA')
+        largura, altura = imagem.size
+        imagem = imagem.crop((round(largura * 0.04), round(altura * 0.24), round(largura * 0.98), round(altura * 0.69)))
+        fundo = Image.new('RGBA', imagem.size, 'white')
+        fundo.alpha_composite(imagem)
+        final = fundo.convert('RGB')
+        final.thumbnail((700, 700))  # suficiente para o tamanho impresso no cabeçalho
+        saida = BytesIO()
+        final.save(saida, 'PNG')
+        return final.width, final.height, final.tobytes(), saida.getvalue()
+    except Exception:
+        traceback.print_exc()
         return None
-    posicao = 8
-    partes_idat = []
-    largura = altura = profundidade = tipo_cor = None
-    while posicao + 12 <= len(dados):
-        tamanho = struct.unpack('>I', dados[posicao:posicao + 4])[0]
-        tipo = dados[posicao + 4:posicao + 8]
-        conteudo = dados[posicao + 8:posicao + 8 + tamanho]
-        posicao += tamanho + 12
-        if tipo == b'IHDR':
-            largura, altura, profundidade, tipo_cor, _, _, _ = struct.unpack('>IIBBBBB', conteudo)
-        elif tipo == b'IDAT':
-            partes_idat.append(conteudo)
-        elif tipo == b'IEND':
-            break
-    if profundidade != 8 or tipo_cor not in (2, 6) or not partes_idat:
-        return None
-
-    canais = 3 if tipo_cor == 2 else 4
-    bytes_linha = largura * canais
-    descomprimido = zlib.decompress(b''.join(partes_idat))
-    linhas = []
-    anterior = bytearray(bytes_linha)
-    deslocamento = 0
-    for _ in range(altura):
-        filtro = descomprimido[deslocamento]
-        deslocamento += 1
-        linha = bytearray(descomprimido[deslocamento:deslocamento + bytes_linha])
-        deslocamento += bytes_linha
-        for indice in range(bytes_linha):
-            esquerda = linha[indice - canais] if indice >= canais else 0
-            acima = anterior[indice]
-            acima_esquerda = anterior[indice - canais] if indice >= canais else 0
-            if filtro == 1:
-                linha[indice] = (linha[indice] + esquerda) & 255
-            elif filtro == 2:
-                linha[indice] = (linha[indice] + acima) & 255
-            elif filtro == 3:
-                linha[indice] = (linha[indice] + (esquerda + acima) // 2) & 255
-            elif filtro == 4:
-                estimativa = esquerda + acima - acima_esquerda
-                distancia = [abs(estimativa - valor) for valor in (esquerda, acima, acima_esquerda)]
-                preditor = (esquerda, acima, acima_esquerda)[distancia.index(min(distancia))]
-                linha[indice] = (linha[indice] + preditor) & 255
-            elif filtro != 0:
-                return None
-        linhas.append(linha)
-        anterior = linha
-
-    esquerda = round(largura * 0.04)
-    direita = round(largura * 0.98)
-    topo = round(altura * 0.24)
-    base = round(altura * 0.69)
-    largura_corte = direita - esquerda
-    altura_corte = base - topo
-    rgb = bytearray()
-    for linha in linhas[topo:base]:
-        for x in range(esquerda, direita):
-            inicio = x * canais
-            pixel = linha[inicio:inicio + canais]
-            if canais == 4:
-                alfa = pixel[3]
-                rgb.extend((canal * alfa + 255 * (255 - alfa)) // 255 for canal in pixel[:3])
-            else:
-                rgb.extend(pixel)
-
-    def bloco_png(nome, conteudo):
-        return struct.pack('>I', len(conteudo)) + nome + conteudo + struct.pack('>I', zlib.crc32(nome + conteudo) & 0xffffffff)
-
-    dados_png = b'\x89PNG\r\n\x1a\n'
-    dados_png += bloco_png(b'IHDR', struct.pack('>IIBBBBB', largura_corte, altura_corte, 8, 2, 0, 0, 0))
-    linhas_png = b''.join(b'\x00' + rgb[indice * largura_corte * 3:(indice + 1) * largura_corte * 3] for indice in range(altura_corte))
-    dados_png += bloco_png(b'IDAT', zlib.compress(linhas_png)) + bloco_png(b'IEND', b'')
-    return largura_corte, altura_corte, bytes(rgb), dados_png
 
 def gerar_pdf_orcamento(orcamento):
     nome_arquivo = nome_pdf_orcamento(orcamento)
@@ -2761,7 +2701,9 @@ class MeuServidor(SimpleHTTPRequestHandler):
                 return
 
             try:
+                inicio_pdf = time.time()
                 arquivo_pdf = gerar_pdf_orcamento(orcamento)
+                print(f"⏱️ PDF {numero} gerado em {time.time() - inicio_pdf:.1f} s", flush=True)
                 with open(arquivo_pdf, 'rb') as arquivo:
                     conteudo = arquivo.read()
             except Exception:
@@ -3744,5 +3686,7 @@ if __name__ == '__main__':
     servidor = ThreadingHTTPServer(endereco, MeuServidor)
     servidor.daemon_threads = True
     threading.Thread(target=manutencao, daemon=True).start()
+    # Prepara o logo e o gerador de PDF em segundo plano, para o primeiro PDF não esperar.
+    threading.Thread(target=lambda: (carregar_logo_pdf(), __import__('reportlab.platypus')), daemon=True).start()
     print(f"Sistema online na porta {porta}...")
     servidor.serve_forever()
